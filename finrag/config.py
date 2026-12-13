@@ -71,6 +71,10 @@ class Settings(BaseSettings):
     embedder: EmbedderName = "lsa"
     embed_model: str = "BAAI/bge-small-en-v1.5"
     lsa_dims: int = Field(default=256, gt=0)
+    lsa_max_features: int = Field(default=40_000, gt=0)
+    embed_batch_size: int = Field(default=64, gt=0)
+    bm25_k1: float = Field(default=1.5, gt=0)
+    bm25_b: float = Field(default=0.75, ge=0, le=1)
     top_k: int = Field(default=6, gt=0)
     candidate_k: int = Field(default=40, gt=0)
     rrf_k: int = Field(default=60, gt=0)

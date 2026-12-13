@@ -7,6 +7,7 @@ from finrag.text import (
     is_table_row,
     normalize_text,
     split_sentences,
+    stem,
     tokenize,
 )
 
@@ -149,3 +150,33 @@ def test_tokenize_drop_stopwords() -> None:
 )
 def test_extract_citations(sentence: str, clean: str, cited: list[int]) -> None:
     assert extract_citations(sentence) == (clean, cited)
+
+
+@pytest.mark.parametrize(
+    "variants",
+    [
+        ["employ", "employed", "employee", "employees", "employs"],
+        ["increase", "increased", "increases", "increasing"],
+        ["company", "companies"],
+        ["grow", "growing", "grows"],
+        ["plan", "planned", "plans"],
+        ["operate", "operating", "operated"],
+    ],
+)
+def test_stem_maps_variants_together(variants: list[str]) -> None:
+    assert len({stem(v) for v in variants}) == 1
+
+
+@pytest.mark.parametrize(
+    "token", ["aws", "gas", "q4", "2024", "93736", "business", "analysis", "status"]
+)
+def test_stem_leaves_short_tokens_numbers_and_ss_us_is_alone(token: str) -> None:
+    assert stem(token) == token
+
+
+def test_tokenize_stems_only_when_asked() -> None:
+    assert tokenize("Employees increased", drop_stopwords=True) == ["employees", "increased"]
+    assert tokenize("Employees increased", drop_stopwords=True, stem_words=True) == [
+        "employ",
+        "increas",
+    ]

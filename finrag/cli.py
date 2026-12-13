@@ -1,6 +1,7 @@
 """Command-line entry point: ``finrag ingest | ask | check | eval``.
 
-Phase 1 implements ``ingest``; the other commands arrive with their phases.
+``ingest`` (Phase 1), ``index`` and ``search`` (Phase 2) exist so far; ``ask``, ``check`` and
+``eval`` arrive with their phases.
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -32,6 +34,48 @@ def _cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_index(args: argparse.Namespace) -> int:
+    from finrag.ingest.loader import read_chunks_jsonl
+    from finrag.retrieval.index import HybridIndex
+
+    settings = get_settings()
+    chunks_path: Path = args.chunks or settings.index_dir / "chunks.jsonl"
+    out: Path = args.out or settings.index_dir
+    if not chunks_path.exists():
+        print(f"{chunks_path} not found; run `finrag ingest` first", file=sys.stderr)
+        return 1
+    chunks = read_chunks_jsonl(chunks_path)
+    start = time.perf_counter()
+    index = HybridIndex.build(chunks, settings)
+    index.save(out)
+    print(
+        f"Indexed {len(index)} chunks from {len({c.doc_id for c in chunks})} filings "
+        f"(embedder={index.embedder.name}, dims={index.vectors.shape[1]}) "
+        f"in {time.perf_counter() - start:.1f}s → {out}"
+    )
+    return 0
+
+
+def _cmd_search(args: argparse.Namespace) -> int:
+    from finrag.retrieval.index import HybridIndex
+
+    settings = get_settings()
+    index = HybridIndex.load(args.index or settings.index_dir, settings)
+    intent = index.route(args.query)
+    print(f"route: tickers={intent.tickers or 'all'} fiscal_years={intent.fiscal_years or '-'}")
+    results = index.search(args.query, args.k, mode=args.mode, rerank=args.rerank)
+    for rank, r in enumerate(results, 1):
+        c = r.chunk
+        ranks = f"bm25={r.bm25_rank or '-'} dense={r.dense_rank or '-'}"
+        if r.rerank_score is not None:
+            ranks += f" rerank={r.rerank_score:.2f}"
+        print(f"\n[{rank}] {c.id}  score={r.score:.4f}  {ranks}")
+        print(f"    {c.context_header()}{'  (table)' if c.is_table else ''}")
+        body = c.text.replace("\n", " / ")
+        print(f"    {body[:300]}{'...' if len(body) > 300 else ''}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="finrag", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -47,6 +91,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict", action="store_true", help="exit 1 if any filing lacks Item 7 or Item 8"
     )
     ingest.set_defaults(func=_cmd_ingest)
+
+    index = sub.add_parser("index", help="build the hybrid search index from chunks.jsonl")
+    index.add_argument("--chunks", type=Path, help="default: <index_dir>/chunks.jsonl")
+    index.add_argument("--out", type=Path, help="default: FINRAG_INDEX_DIR")
+    index.set_defaults(func=_cmd_index)
+
+    search = sub.add_parser("search", help="retrieve chunks for a question")
+    search.add_argument("query")
+    search.add_argument("-k", type=int, default=None, help="results (default: FINRAG_TOP_K)")
+    search.add_argument("--mode", choices=["hybrid", "bm25", "dense"], default="hybrid")
+    search.add_argument(
+        "--rerank", action=argparse.BooleanOptionalAction, default=None,
+        help="cross-encoder re-rank (default: FINRAG_RERANK; needs the ml extra)",
+    )  # fmt: skip
+    search.add_argument("--index", type=Path, help="default: FINRAG_INDEX_DIR")
+    search.set_defaults(func=_cmd_search)
     return parser
 
 

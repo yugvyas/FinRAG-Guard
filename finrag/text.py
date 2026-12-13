@@ -177,11 +177,52 @@ STOPWORDS: frozenset[str] = frozenset(
 _TOKEN = re.compile(r"\d[\d,]*(?:\.\d+)?|[a-z]+(?:[&'\-][a-z]+)*")
 
 
-def tokenize(text: str, *, drop_stopwords: bool = False) -> list[str]:
-    """Lower-case tokens for BM25 and lexical overlap. Thousands separators are removed."""
+_VOWEL = re.compile(r"[aeiouy]")
+_KEEP_S = ("ss", "us", "is")  # business, status, analysis
+_NO_UNDOUBLE = set("lsz")  # "fall"+"ing" stays "fall"; "plann"+"ed" → "plan"
+
+
+def stem(token: str) -> str:
+    """Conservative suffix stripping so word variants share one search term.
+
+    Not a linguistic stemmer: it only has to map variants to the *same* string, e.g.
+    employ / employed / employee / employees → "employ", increase / increased / increases →
+    "increas", company / companies → "company". Numbers and tokens of 3 or fewer characters
+    ("aws", "gas", "q4") are returned unchanged.
+    """
+    if len(token) <= 3 or not token.isalpha():
+        return token
+    word = token
+    if word.endswith("ies") and len(word) > 4:
+        word = word[:-3] + "y"
+    elif word.endswith("sses"):
+        word = word[:-2]
+    elif word.endswith("s") and not word.endswith(_KEEP_S):
+        word = word[:-1]
+    for suffix in ("ing", "ed"):
+        base = word[: -len(suffix)]
+        if word.endswith(suffix) and len(base) >= 3 and _VOWEL.search(base):
+            word = base
+            if len(word) > 3 and word[-1] == word[-2] and word[-1] not in _NO_UNDOUBLE:
+                word = word[:-1]
+            break
+    if word.endswith("ee") and len(word) > 4:
+        word = word[:-2]  # employee → employ, guarantee → guarant
+    elif word.endswith("e") and len(word) > 4:
+        word = word[:-1]  # increase → increas (matches increased → increas)
+    return word
+
+
+def tokenize(text: str, *, drop_stopwords: bool = False, stem_words: bool = False) -> list[str]:
+    """Lower-case tokens for BM25 and lexical overlap. Thousands separators are removed.
+
+    ``stem_words`` applies :func:`stem` after stopword removal (used by the search index).
+    """
     tokens = [t.replace(",", "") for t in _TOKEN.findall(text.lower())]
     if drop_stopwords:
         tokens = [t for t in tokens if t not in STOPWORDS]
+    if stem_words:
+        tokens = [stem(t) for t in tokens]
     return tokens
 
 

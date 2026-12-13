@@ -42,10 +42,13 @@ make install   # create .venv (Python 3.11) and install the package with [dev] e
 make test      # pytest (offline)
 make lint      # ruff check + ruff format --check
 make format    # ruff format + ruff check --fix
-make eval      # regenerate every reported metric (Phase 5; placeholder until then)
+make eval      # regenerate every reported metric into eval/reports/ + README (needs the real index)
 
 finrag -v ingest data/sample          # parse + chunk a folder; prints per-Item chunk counts
 finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Item 8
+finrag index                          # build artifacts/index/ from chunks.jsonl (BM25 + LSA, ~3 s)
+finrag search "question" [--mode bm25|dense|hybrid] [--rerank]   # prints routing + top chunks
+python eval/retrieval_eval.py         # retrieval ablation; --update-readme rewrites the README table
 SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
 
@@ -67,11 +70,26 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
   10-K; its filings are under CIK 34088) and reads older submissions pages when the `recent` block lacks enough 10-Ks
   (JPM files thousands of 424B2s a year) and logs a diagnosis per ticker.
 
+## Retrieval notes
+
+- BM25 (`retrieval/bm25.py`) is hand-written on a hashed sparse matrix (unigrams + bigrams, no
+  vocabulary to store). BM25 and LSA both tokenise with `tokenize(..., stem_words=True)`: the
+  suffix stemmer in `text.py` maps employ/employed/employees together. Changing the tokenizer
+  changes the index: rebuild with `finrag index` and re-run `make eval`.
+- Index files are pickles (`bm25.pkl`, `lsa.pkl`): only load indexes you built.
+  `meta.json` carries an `INDEX_VERSION`; bump it when the on-disk format changes.
+- The router (`retrieval/router.py`) derives company aliases from SEC names ("COCA COLA CO" →
+  "coca cola", "coca"); tickers only match when written in capitals. Extra aliases go in
+  `EXTRA_ALIASES`.
+- `eval/questions.jsonl`: each question lists every phrase in the filings that states its answer.
+  Find alternatives by searching the whole corpus for the answer value, never from one system's
+  results. Don't tune retrieval against individual misses: 50 questions overfit easily.
+
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
 - [x] Phase 1: data and ingestion (20 real 10-Ks → 13,247 chunks, Items 7 and 8 in all 20)
-- [ ] Phase 2: retrieval
+- [x] Phase 2: retrieval (gate met with LSA; BGE and re-rank rows need `[ml]` and are not run yet)
 - [ ] Phase 3: generation
 - [ ] Phase 4: hallucination checker
 - [ ] Phase 5: benchmark and eval

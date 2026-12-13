@@ -25,8 +25,8 @@ format:
 	$(PY) -m ruff format .
 	$(PY) -m ruff check --fix .
 
-eval:  ## Regenerates every metric in the README (implemented in Phase 5)
-	@echo "make eval: not implemented yet (Phase 5)" && exit 1
+eval:  ## Regenerates every metric in the README (needs the real index: finrag ingest data/raw && finrag index)
+	.venv/bin/python eval/retrieval_eval.py --update-readme
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .coverage build dist *.egg-info
