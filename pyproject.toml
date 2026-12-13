@@ -48,6 +48,9 @@ dev = [
   "ruff>=0.5",
 ]
 
+[project.scripts]
+finrag = "finrag.cli:main"
+
 [project.urls]
 Documentation = "https://github.com/your-username/finrag-guard/blob/main/docs/PLAN.md"
 

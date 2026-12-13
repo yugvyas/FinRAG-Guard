@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import date
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
@@ -12,7 +14,54 @@ class _Model(BaseModel):
 
 
 # --------------------------------------------------------------------------------------------
-# Ingestion and retrieval
+# Ingestion
+# --------------------------------------------------------------------------------------------
+
+
+class FilingMeta(_Model):
+    """The ``.meta.json`` sidecar saved next to each downloaded filing."""
+
+    company: str
+    ticker: str
+    fiscal_year: int
+    form: str = "10-K"
+    cik: int | None = None
+    filing_date: date | None = None
+    report_date: date | None = Field(default=None, description="Fiscal period end.")
+    accession_number: str | None = None
+    source_url: str | None = None
+
+    @property
+    def doc_id(self) -> str:
+        """e.g. 'AAPL_FY2024_10-K', which is also the file stem on disk."""
+        return f"{self.ticker}_FY{self.fiscal_year}_{self.form}"
+
+
+class TextBlock(_Model):
+    """A paragraph, or a table rendered as pipe-separated rows, in document order."""
+
+    kind: Literal["text", "table"]
+    text: str = Field(description="Paragraph text, or table rows joined by newlines.")
+
+    @property
+    def rows(self) -> list[str]:
+        return self.text.split("\n") if self.kind == "table" else [self.text]
+
+
+class Section(_Model):
+    """One 10-K Item (or the whole document when Item headings can't be found)."""
+
+    item: str = Field(description="'1', '1A', '7', ... or 'full'.")
+    title: str = ""
+    blocks: list[TextBlock] = Field(default_factory=list)
+
+    @property
+    def char_count(self) -> int:
+        return sum(len(b.text) for b in self.blocks)
+
+
+# --------------------------------------------------------------------------------------------
+# Retrieval
 # --------------------------------------------------------------------------------------------
 
 

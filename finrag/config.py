@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     # --- Paths -------------------------------------------------------------------------------
     data_dir: Path = Path("data")
+    raw_dir: Path = Path("data/raw")
     sample_dir: Path = Path("data/sample")
     index_dir: Path = Path("artifacts/index")
     reports_dir: Path = Path("eval/reports")
@@ -59,6 +60,11 @@ class Settings(BaseSettings):
     # --- Chunking ----------------------------------------------------------------------------
     chunk_chars: int = Field(default=900, gt=0)
     chunk_overlap_chars: int = Field(default=150, ge=0)
+    # Tables get a larger budget than prose so statements stay whole more often. They are still
+    # only ever split between rows, with the header rows repeated.
+    table_chunk_chars: int = Field(default=1500, gt=0)
+    # A paragraph this short, right above a table, becomes the table's caption (it carries units).
+    caption_max_chars: int = Field(default=250, gt=0)
     min_section_chars: int = Field(default=200, ge=0)
 
     # --- Retrieval ---------------------------------------------------------------------------

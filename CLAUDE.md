@@ -43,12 +43,34 @@ make test      # pytest (offline)
 make lint      # ruff check + ruff format --check
 make format    # ruff format + ruff check --fix
 make eval      # regenerate every reported metric (Phase 5; placeholder until then)
+
+finrag -v ingest data/sample          # parse + chunk a folder; prints per-Item chunk counts
+finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Item 8
+SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
+
+## Ingestion notes
+
+- `data/sample/` holds 2 fictional filings (NWRB, BLFN) with deliberate EDGAR quirks; tests depend on
+  their exact numbers, so change them only together with the tests.
+- `tests/fixtures/edgar_fixture.html` covers parser edge cases (TOC, hidden iXBRL header, running
+  headers, cross-references, combined "Items 1 and 2").
+- Downloaded filings go to `data/raw/` (git-ignored); chunks go to `artifacts/index/chunks.jsonl`.
+- Real-filing quirks handled in `ingest/edgar.py` (each has a regression test):
+  - JPM/NVDA make Items 7/8 short pointers and attach the real MD&A / statements after Item 15;
+    exact headings there ("Management's discussion and analysis", "Report of Independent
+    Registered Public Accounting Firm", "Exhibit Index") re-start Items 7, 8 and 15.
+  - iXBRL splits numbers across inline tags, so table cells join inline pieces with no separator.
+  - Page furniture (page numbers, "Table of Contents", lone bullets, running headers/footers
+    repeated 20+ times per filing) is dropped before sectioning; Item and anchor headings stay.
+- `download_edgar.py` takes `TICKER:CIK` pins (XOM's ticker now maps to a new registrant with no
+  10-K; its filings are under CIK 34088) and reads older submissions pages when the `recent` block lacks enough 10-Ks
+  (JPM files thousands of 424B2s a year) and logs a diagnosis per ticker.
 
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
-- [ ] Phase 1: data and ingestion
+- [x] Phase 1: data and ingestion (20 real 10-Ks → 13,247 chunks, Items 7 and 8 in all 20)
 - [ ] Phase 2: retrieval
 - [ ] Phase 3: generation
 - [ ] Phase 4: hallucination checker
