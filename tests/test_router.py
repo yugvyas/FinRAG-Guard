@@ -80,3 +80,9 @@ def test_detects_companies(router: QueryRouter, query: str, tickers: list[str]) 
 )
 def test_parse_fiscal_years(query: str, years: list[int]) -> None:
     assert parse_fiscal_years(query) == years
+
+
+def test_strip_years() -> None:
+    from finrag.retrieval.router import strip_years
+
+    assert strip_years("EPS in FY24 vs fiscal 2023 and 2022").split() == ["EPS", "in", "vs", "and"]

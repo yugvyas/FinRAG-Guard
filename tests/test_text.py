@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from finrag.text import (
+    expand_abbreviations,
     extract_citations,
     is_table_row,
     normalize_text,
@@ -180,3 +181,30 @@ def test_tokenize_stems_only_when_asked() -> None:
         "employ",
         "increas",
     ]
+
+
+def test_tokenize_drops_possessive_s() -> None:
+    assert tokenize("Apple's and Northwind's revenue") == ["apple", "and", "northwind", "revenue"]
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [("grow", "grew"), ("rise", "rose"), ("rising", "rose"), ("fall", "fell"), ("pay", "paid"),
+     ("make", "made"), ("sale", "sales"), ("rate", "rated")],
+)  # fmt: skip
+def test_stem_handles_irregular_and_short_e_verbs(a: str, b: str) -> None:
+    assert stem(a) == stem(b)
+
+
+@pytest.mark.parametrize(
+    ("query", "expanded"),
+    [
+        ("Apple diluted EPS in FY24", "Apple diluted EPS (earnings per share) in FY24"),
+        ("R&D and SG&A",
+         "R&D (research and development) and SG&A (selling, general and administrative)"),
+        ("capex?", "capex (capital expenditures)?"),
+        ("steps and R&D-related costs", "steps and R&D-related costs"),
+    ],
+)  # fmt: skip
+def test_expand_abbreviations(query: str, expanded: str) -> None:
+    assert expand_abbreviations(query) == expanded

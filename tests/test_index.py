@@ -180,3 +180,39 @@ def test_cli_ingest_index_search(
 
 def test_cli_index_needs_chunks(tmp_path: Path) -> None:
     assert main(["index", "--chunks", str(tmp_path / "missing.jsonl")]) == 1
+
+
+def test_abbreviations_in_queries_are_expanded(index: HybridIndex) -> None:
+    results = index.search("Northwind EPS", k=3, mode="bm25")
+    assert any("per diluted share" in r.chunk.text or "per share" in r.chunk.text for r in results)
+
+
+def test_cli_ask(sample_dir: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    chunks, out = tmp_path / "chunks.jsonl", tmp_path / "index"
+    assert main(["ingest", str(sample_dir), "--out", str(chunks)]) == 0
+    assert main(["index", "--chunks", str(chunks), "--out", str(out)]) == 0
+    capsys.readouterr()
+    question = "What was Northwind's diluted EPS in FY24?"
+    assert main(["ask", question, "--index", str(out), "--provider", "offline"]) == 0
+    printed = capsys.readouterr().out
+    assert "3.44" in printed and "[1]" in printed and "offline:extractive" in printed
+    assert "Sources:" in printed and "NWRB FY2024" in printed
+    assert main(["ask", question, "--index", str(out), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["question"] == question and "3.44" in data["answer"]
+    assert len(data["sources"]) == 6
+
+
+def test_cli_ask_reports_provider_errors(
+    sample_dir: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("FINRAG_ANTHROPIC_API_KEY", raising=False)
+    chunks, out = tmp_path / "chunks.jsonl", tmp_path / "index"
+    main(["ingest", str(sample_dir), "--out", str(chunks)])
+    main(["index", "--chunks", str(chunks), "--out", str(out)])
+    assert main(["ask", "anything?", "--index", str(out), "--provider", "anthropic"]) == 1
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err

@@ -49,6 +49,7 @@ finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Ite
 finrag index                          # build artifacts/index/ from chunks.jsonl (BM25 + LSA, ~3 s)
 finrag search "question" [--mode bm25|dense|hybrid] [--rerank]   # prints routing + top chunks
 python eval/retrieval_eval.py         # retrieval ablation; --update-readme rewrites the README table
+finrag ask "question" [--provider offline|anthropic|openai|ollama] [--json]   # cited answer
 SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
 
@@ -85,12 +86,26 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
   Find alternatives by searching the whole corpus for the answer value, never from one system's
   results. Don't tune retrieval against individual misses: 50 questions overfit easily.
 
+## Generation notes
+
+- `generation.py` owns the prompt layout (`build_prompt` / `parse_prompt`): each source is
+  `[n] TICKER | FY2024 | Item 7 MD&A[ | table]`, then `Company:` and optional `Caption:` lines.
+  The offline `ExtractiveLLM` parses that same text, so change both together (tests cover it).
+- `llm/providers.py`: Anthropic goes to `POST /v1/messages` with `anthropic-version: 2026-10-21`,
+  no `temperature` (current Claude models reject sampling parameters), `output_config.effort`,
+  and server-side refusal fallbacks (`fallbacks: "default"` + its beta header). Thinking is
+  always on and counts against `max_tokens`, hence `FINRAG_ANTHROPIC_MAX_TOKENS` (16k) separate
+  from `FINRAG_LLM_MAX_TOKENS` (700, openai/ollama). Retries: 429 / 5xx / network errors only.
+- The extractive answerer copies sentences or table rows verbatim and abstains below 50%
+  coverage of the question's topic words; its misses are abstentions or off-target sentences,
+  never invented facts. Don't tune it against eval questions.
+
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
 - [x] Phase 1: data and ingestion (20 real 10-Ks → 13,247 chunks, Items 7 and 8 in all 20)
 - [x] Phase 2: retrieval (gate met with LSA; BGE and re-rank rows need `[ml]` and are not run yet)
-- [ ] Phase 3: generation
+- [x] Phase 3: generation (all 4 providers behind `LLM.complete`; only offline run for real)
 - [ ] Phase 4: hallucination checker
 - [ ] Phase 5: benchmark and eval
 - [ ] Phase 6: API, UI, Docker, CI eval smoke test

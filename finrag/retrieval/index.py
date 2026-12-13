@@ -33,6 +33,7 @@ from finrag.retrieval.embeddings import Embedder, load_embedder, make_embedder
 from finrag.retrieval.rerank import CrossEncoderReranker, Reranker
 from finrag.retrieval.router import QueryIntent, QueryRouter
 from finrag.schemas import Chunk, RetrievedChunk
+from finrag.text import expand_abbreviations
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +172,7 @@ class HybridIndex:
         s = self.settings
         k = k or s.top_k
         intent = self.route(query)
+        query = expand_abbreviations(query)  # "EPS" also searches "earnings per share"
         tickers = list(intent.tickers if tickers is None else tickers)
         years = list(intent.fiscal_years if fiscal_years is None else fiscal_years)
 

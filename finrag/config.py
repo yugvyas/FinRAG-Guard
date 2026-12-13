@@ -45,15 +45,32 @@ class Settings(BaseSettings):
 
     # --- LLM ---------------------------------------------------------------------------------
     llm_provider: LLMProvider = "offline"
-    llm_model: str = "claude-sonnet-5-5"
+    # Empty means the provider's default (see llm_model_name): claude-opus-5-5 for anthropic,
+    # llama3.1:8b for ollama. The openai provider needs it set, since endpoints differ.
+    llm_model: str | None = None
+    # temperature / max_tokens apply to the openai and ollama providers. Current Claude models
+    # reject sampling parameters, so the anthropic provider never sends temperature.
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=700, gt=0)
     llm_timeout_s: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=4, ge=0)
 
-    anthropic_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("FINRAG_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+    )
     anthropic_base_url: str = "https://api.anthropic.com"
-    openai_api_key: SecretStr | None = None
+    anthropic_version: str = "2026-10-21"
+    # Thinking is always on for current Claude models and its tokens count against max_tokens,
+    # so this cap is larger than llm_max_tokens; the prompt keeps the answer itself short.
+    anthropic_max_tokens: int = Field(default=16_000, gt=0)
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # On a safety refusal, let the API re-run the request on a fallback model it picks.
+    anthropic_fallbacks: bool = True
+    openai_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("FINRAG_OPENAI_API_KEY", "OPENAI_API_KEY"),
+    )
     openai_base_url: str = "https://api.openai.com/v1"
     ollama_base_url: str = "http://localhost:11434"
 
@@ -92,6 +109,20 @@ class Settings(BaseSettings):
     contradict_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     entail_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
     use_llm_judge: bool = False
+
+    @property
+    def llm_model_name(self) -> str:
+        """The model the configured provider will call ("extractive" for offline)."""
+        if self.llm_model:
+            return self.llm_model
+        defaults = {
+            "offline": "extractive",
+            "anthropic": "claude-opus-5-5",
+            "ollama": "llama3.1:8b",
+        }
+        if self.llm_provider not in defaults:
+            raise ValueError(f"Set FINRAG_LLM_MODEL for FINRAG_LLM_PROVIDER={self.llm_provider}")
+        return defaults[self.llm_provider]
 
     @property
     def is_offline(self) -> bool:

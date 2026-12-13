@@ -1,7 +1,7 @@
 """Command-line entry point: ``finrag ingest | ask | check | eval``.
 
-``ingest`` (Phase 1), ``index`` and ``search`` (Phase 2) exist so far; ``ask``, ``check`` and
-``eval`` arrive with their phases.
+``ingest`` (Phase 1), ``index`` and ``search`` (Phase 2) and ``ask`` (Phase 3) exist so far;
+``check`` and ``eval`` arrive with their phases.
 """
 
 from __future__ import annotations
@@ -76,6 +76,35 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ask(args: argparse.Namespace) -> int:
+    from finrag.llm.providers import LLMError
+    from finrag.pipeline import Pipeline
+
+    settings = get_settings()
+    updates = {"llm_provider": args.provider} if args.provider else {}
+    if args.model:
+        updates["llm_model"] = args.model
+    if updates:
+        settings = settings.model_copy(update=updates)
+    try:
+        pipeline = Pipeline.from_settings(settings, args.index)
+        result = pipeline.ask(args.question, args.k, tickers=args.ticker or None)
+    except (LLMError, FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(result.model_dump_json(indent=2))
+        return 0
+    print(result.answer)
+    print(f"\n({result.llm}; retrieve {result.timings_ms['retrieve']:.0f} ms, "
+          f"generate {result.timings_ms['generate']:.0f} ms)")  # fmt: skip
+    print("\nSources:")
+    for n, r in enumerate(result.sources, 1):
+        c = r.chunk
+        print(f"  [{n}] {c.ticker} FY{c.fiscal_year} Item {c.section} {c.section_title}  {c.id}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="finrag", description=__doc__)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -107,6 +136,19 @@ def build_parser() -> argparse.ArgumentParser:
     )  # fmt: skip
     search.add_argument("--index", type=Path, help="default: FINRAG_INDEX_DIR")
     search.set_defaults(func=_cmd_search)
+
+    ask = sub.add_parser("ask", help="answer a question with cited sources")
+    ask.add_argument("question")
+    ask.add_argument("-k", type=int, default=None, help="sources (default: FINRAG_TOP_K)")
+    ask.add_argument(
+        "--provider", choices=["offline", "anthropic", "openai", "ollama"],
+        help="override FINRAG_LLM_PROVIDER",
+    )  # fmt: skip
+    ask.add_argument("--model", help="override FINRAG_LLM_MODEL")
+    ask.add_argument("--ticker", action="append", help="restrict to a ticker (repeatable)")
+    ask.add_argument("--index", type=Path, help="default: FINRAG_INDEX_DIR")
+    ask.add_argument("--json", action="store_true", help="print the full RAGAnswer as JSON")
+    ask.set_defaults(func=_cmd_ask)
     return parser
 
 

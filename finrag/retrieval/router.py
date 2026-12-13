@@ -62,6 +62,11 @@ def parse_fiscal_years(query: str) -> list[int]:
     return sorted(years)
 
 
+def strip_years(query: str) -> str:
+    """Remove fiscal-year expressions: "EPS in FY24 and fiscal 2023" → "EPS in  and "."""
+    return _PLAIN_YEAR.sub("", _FISCAL_YEAR.sub("", query))
+
+
 class QueryRouter:
     """Detects tickers and company names known to the index, and fiscal years."""
 

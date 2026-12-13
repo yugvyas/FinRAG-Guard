@@ -178,6 +178,11 @@ _TOKEN = re.compile(r"\d[\d,]*(?:\.\d+)?|[a-z]+(?:[&'\-][a-z]+)*")
 
 
 _VOWEL = re.compile(r"[aeiouy]")
+# Irregular past tenses common in filings, mapped to the stem of their base verb.
+_IRREGULAR = {"grew": "grow", "grown": "grow", "rose": "ris", "risen": "ris", "fell": "fall",
+              "fallen": "fall", "sold": "sell", "paid": "pay", "spent": "spend", "made": "mak",
+              "bought": "buy", "held": "hold", "led": "lead", "took": "tak", "taken": "tak",
+              "gave": "giv", "given": "giv", "began": "begin", "begun": "begin"}  # fmt: skip
 _KEEP_S = ("ss", "us", "is")  # business, status, analysis
 _NO_UNDOUBLE = set("lsz")  # "fall"+"ing" stays "fall"; "plann"+"ed" → "plan"
 
@@ -190,6 +195,8 @@ def stem(token: str) -> str:
     "increas", company / companies → "company". Numbers and tokens of 3 or fewer characters
     ("aws", "gas", "q4") are returned unchanged.
     """
+    if token in _IRREGULAR:
+        return _IRREGULAR[token]
     if len(token) <= 3 or not token.isalpha():
         return token
     word = token
@@ -208,8 +215,8 @@ def stem(token: str) -> str:
             break
     if word.endswith("ee") and len(word) > 4:
         word = word[:-2]  # employee → employ, guarantee → guarant
-    elif word.endswith("e") and len(word) > 4:
-        word = word[:-1]  # increase → increas (matches increased → increas)
+    elif word.endswith("e") and len(word) > 3:
+        word = word[:-1]  # increase → increas (matches increased → increas), rise → ris
     return word
 
 
@@ -218,12 +225,44 @@ def tokenize(text: str, *, drop_stopwords: bool = False, stem_words: bool = Fals
 
     ``stem_words`` applies :func:`stem` after stopword removal (used by the search index).
     """
-    tokens = [t.replace(",", "") for t in _TOKEN.findall(text.lower())]
+    # Thousands separators go; so does a possessive "'s" ("apple's" matches "apple").
+    tokens = [t.replace(",", "").removesuffix("'s") for t in _TOKEN.findall(text.lower())]
     if drop_stopwords:
         tokens = [t for t in tokens if t not in STOPWORDS]
     if stem_words:
         tokens = [stem(t) for t in tokens]
     return tokens
+
+
+# Abbreviations analysts type but filings mostly spell out. Expanded in queries only.
+FINANCE_ABBREVIATIONS: dict[str, str] = {
+    "eps": "earnings per share",
+    "r&d": "research and development",
+    "sg&a": "selling, general and administrative",
+    "capex": "capital expenditures",
+    "opex": "operating expenses",
+    "fcf": "free cash flow",
+    "nii": "net interest income",
+    "cogs": "cost of goods sold",
+    "d&a": "depreciation and amortization",
+    "yoy": "year over year",
+}
+# Whole-word, case-insensitive: "EPS" and "eps" match, "steps" and "R&D-related" don't.
+_ABBREVIATION = re.compile(
+    r"(?<![\w&])(" + "|".join(re.escape(k) for k in FINANCE_ABBREVIATIONS) + r")(?![\w&-])",
+    re.IGNORECASE,
+)
+
+
+def expand_abbreviations(query: str) -> str:
+    """Append the spelled-out form after each known abbreviation.
+
+    >>> expand_abbreviations("Apple diluted EPS in FY24")
+    'Apple diluted EPS (earnings per share) in FY24'
+    """
+    return _ABBREVIATION.sub(
+        lambda m: f"{m.group(0)} ({FINANCE_ABBREVIATIONS[m.group(0).lower()]})", query
+    )
 
 
 _CITATION = re.compile(r"\s*\[(\d+(?:\s*,\s*\d+)*)\]")
