@@ -1,0 +1,33 @@
+PYTHON_VERSION ?= 3.11
+VENV ?= .venv
+PY := $(VENV)/bin/python
+EXTRAS ?= dev
+
+.PHONY: install install-all test lint format eval clean
+
+$(PY):
+	uv venv --python $(PYTHON_VERSION) $(VENV)
+
+install: $(PY)  ## Core + dev tools (offline, light)
+	uv pip install --python $(PY) -e ".[$(EXTRAS)]"
+
+install-all: EXTRAS = dev,api,ui,ml
+install-all: install  ## Everything, including neural models
+
+test:  ## Offline test suite
+	FINRAG_LLM_PROVIDER=offline $(PY) -m pytest
+
+lint:
+	$(PY) -m ruff check .
+	$(PY) -m ruff format --check .
+
+format:
+	$(PY) -m ruff format .
+	$(PY) -m ruff check --fix .
+
+eval:  ## Regenerates every metric in the README (implemented in Phase 5)
+	@echo "make eval: not implemented yet (Phase 5)" && exit 1
+
+clean:
+	rm -rf .pytest_cache .ruff_cache .coverage build dist *.egg-info
+	find . -name __pycache__ -type d -prune -exec rm -rf {} +

@@ -1,0 +1,101 @@
+"""Settings, read from ``FINRAG_*`` environment variables or a ``.env`` file.
+
+This is the only module that reads the environment. Everything else calls :func:`get_settings`.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LLMProvider = Literal["offline", "anthropic", "openai", "ollama"]
+EmbedderName = Literal["lsa", "bge"]
+NLIBackend = Literal["lexical", "deberta"]
+
+
+class Settings(BaseSettings):
+    """All tunables in one place. Defaults run fully offline."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="FINRAG_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # --- Paths -------------------------------------------------------------------------------
+    data_dir: Path = Path("data")
+    sample_dir: Path = Path("data/sample")
+    index_dir: Path = Path("artifacts/index")
+    reports_dir: Path = Path("eval/reports")
+
+    # --- EDGAR download ----------------------------------------------------------------------
+    # SEC requires "Name email@example.com". Read from SEC_USER_AGENT (as in the plan) or
+    # FINRAG_SEC_USER_AGENT.
+    sec_user_agent: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SEC_USER_AGENT", "FINRAG_SEC_USER_AGENT"),
+    )
+    sec_max_requests_per_second: float = Field(default=10.0, gt=0, le=10.0)
+
+    # --- LLM ---------------------------------------------------------------------------------
+    llm_provider: LLMProvider = "offline"
+    llm_model: str = "claude-sonnet-5-5"
+    llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    llm_max_tokens: int = Field(default=700, gt=0)
+    llm_timeout_s: float = Field(default=60.0, gt=0)
+    llm_max_retries: int = Field(default=4, ge=0)
+
+    anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str = "https://api.anthropic.com"
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    ollama_base_url: str = "http://localhost:11434"
+
+    # --- Chunking ----------------------------------------------------------------------------
+    chunk_chars: int = Field(default=900, gt=0)
+    chunk_overlap_chars: int = Field(default=150, ge=0)
+    min_section_chars: int = Field(default=200, ge=0)
+
+    # --- Retrieval ---------------------------------------------------------------------------
+    embedder: EmbedderName = "lsa"
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+    lsa_dims: int = Field(default=256, gt=0)
+    top_k: int = Field(default=6, gt=0)
+    candidate_k: int = Field(default=40, gt=0)
+    rrf_k: int = Field(default=60, gt=0)
+    year_boost_filing: float = Field(default=1.25, ge=1.0)
+    year_boost_mention: float = Field(default=1.1, ge=1.0)
+    rerank: bool = False
+    rerank_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    rerank_candidates: int = Field(default=18, gt=0)
+
+    # --- Hallucination checker ---------------------------------------------------------------
+    nli_backend: NLIBackend = "lexical"
+    nli_model: str = "cross-encoder/nli-deberta-v3-small"
+    evidence_top_k: int = Field(default=3, gt=0)
+    numeric_rel_tol: float = Field(default=0.02, ge=0.0)
+    contradict_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
+    entail_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
+    use_llm_judge: bool = False
+
+    @property
+    def is_offline(self) -> bool:
+        """True when no component needs a network call or a model download."""
+        return (
+            self.llm_provider == "offline"
+            and self.embedder == "lsa"
+            and self.nli_backend == "lexical"
+            and not self.rerank
+            and not self.use_llm_judge
+        )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Process-wide settings. Call ``get_settings.cache_clear()`` in tests after changing env."""
+    return Settings()

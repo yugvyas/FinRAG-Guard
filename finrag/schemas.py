@@ -1,0 +1,174 @@
+"""Pydantic models shared across ingestion, retrieval, generation, checking and the API."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --------------------------------------------------------------------------------------------
+# Ingestion and retrieval
+# --------------------------------------------------------------------------------------------
+
+
+class Chunk(_Model):
+    """One indexed piece of a filing: a prose window or a whole (or row-split) table."""
+
+    id: str = Field(description="Stable id, e.g. 'AAPL_FY2024_10-K::item7::0012'.")
+    doc_id: str = Field(description="Filing id, e.g. 'AAPL_FY2024_10-K'.")
+    company: str
+    ticker: str
+    fiscal_year: int
+    form: str = "10-K"
+    section: str = Field(description="Item code, e.g. '7', '1A', or 'full' when unsplit.")
+    section_title: str = ""
+    is_table: bool = False
+    caption: str | None = Field(
+        default=None, description="Units line above a table, e.g. 'in millions'."
+    )
+    text: str
+
+    def context_header(self) -> str:
+        """Prefix used at indexing time, e.g. 'Apple AAPL fiscal year 2024 Item 7 MD&A'."""
+        item = f"Item {self.section}" if self.section != "full" else "Full document"
+        parts = [self.company, self.ticker, f"fiscal year {self.fiscal_year}", item]
+        if self.section_title:
+            parts.append(self.section_title)
+        return " ".join(parts)
+
+    def index_text(self) -> str:
+        """Text that gets embedded and BM25-indexed: header, caption, then the body."""
+        pieces = [self.context_header()]
+        if self.caption:
+            pieces.append(self.caption)
+        pieces.append(self.text)
+        return "\n".join(pieces)
+
+
+class RetrievedChunk(_Model):
+    """A chunk with the scores and ranks that got it retrieved (ranks are 1-based)."""
+
+    chunk: Chunk
+    score: float
+    bm25_rank: int | None = None
+    dense_rank: int | None = None
+    rerank_score: float | None = None
+
+
+# --------------------------------------------------------------------------------------------
+# Hallucination checker
+# --------------------------------------------------------------------------------------------
+
+
+class Verdict(StrEnum):
+    SUPPORTED = "supported"
+    CONTRADICTED = "contradicted"
+    UNVERIFIABLE = "unverifiable"
+
+
+class NumericStatus(StrEnum):
+    MATCH = "match"
+    MISMATCH = "mismatch"
+    ABSENT = "absent"
+
+
+class NumericCheck(_Model):
+    """Result of checking one quantity in a claim against the evidence."""
+
+    claim_text: str = Field(
+        description="The quantity as written in the claim, e.g. '$1.2 billion'."
+    )
+    kind: str = Field(description="currency | percent | bps | per_share | count")
+    value: float = Field(description="Normalised to base units (1.2e9 for '$1.2 billion').")
+    status: NumericStatus
+    evidence_text: str | None = None
+    evidence_value: float | None = None
+
+
+class Evidence(_Model):
+    """One evidence sentence (or table row) aligned to a claim."""
+
+    chunk_id: str
+    source_index: int | None = Field(default=None, description="The [n] number of its source.")
+    text: str
+    score: float = 0.0
+
+
+class ClaimResult(_Model):
+    """Everything the checker found out about one atomic claim."""
+
+    claim: str
+    cited_sources: list[int] = Field(default_factory=list)
+    verdict: Verdict
+    risk: float = Field(ge=0.0, le=1.0)
+    evidence: list[Evidence] = Field(default_factory=list)
+    numeric: list[NumericCheck] = Field(default_factory=list)
+    direction_mismatch: bool = False
+    period_mismatch: bool = False
+    nli_entail: float | None = Field(default=None, ge=0.0, le=1.0)
+    nli_contradict: float | None = Field(default=None, ge=0.0, le=1.0)
+    citation_ok: bool | None = None
+    judge_verdict: Verdict | None = None
+    judge_reason: str | None = None
+    reasons: list[str] = Field(default_factory=list)
+
+
+class CheckReport(_Model):
+    """Per-claim results plus answer-level aggregates."""
+
+    # The aggregates are serialised, so ignore them (rather than reject them) when a dumped
+    # report is validated again, e.g. by an API client.
+    model_config = ConfigDict(extra="ignore")
+
+    claims: list[ClaimResult] = Field(default_factory=list)
+    risk_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def faithfulness(self) -> float:
+        """Share of claims that are supported. 1.0 for an answer with no factual claims."""
+        if not self.claims:
+            return 1.0
+        return sum(c.verdict == Verdict.SUPPORTED for c in self.claims) / len(self.claims)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def hallucination_rate(self) -> float:
+        """Share of claims that are contradicted."""
+        if not self.claims:
+            return 0.0
+        return sum(c.verdict == Verdict.CONTRADICTED for c in self.claims) / len(self.claims)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def max_risk(self) -> float:
+        return max((c.risk for c in self.claims), default=0.0)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def flagged(self) -> bool:
+        """True if any claim is contradicted or riskier than the threshold."""
+        return any(c.verdict == Verdict.CONTRADICTED for c in self.claims) or (
+            self.max_risk >= self.risk_threshold
+        )
+
+
+# --------------------------------------------------------------------------------------------
+# End-to-end answer
+# --------------------------------------------------------------------------------------------
+
+
+class RAGAnswer(_Model):
+    """What the pipeline returns for a question."""
+
+    question: str
+    answer: str
+    sources: list[RetrievedChunk] = Field(default_factory=list)
+    report: CheckReport | None = None
+    llm: str = Field(default="offline", description="Provider and model that wrote the answer.")
+    timings_ms: dict[str, float] = Field(default_factory=dict)
