@@ -228,6 +228,7 @@ class Checker:
         result = ClaimResult(
             claim=claim.text,
             cited_sources=claim.cited_sources,
+            sentence=claim.sentence,
             verdict=Verdict.UNVERIFIABLE,
             risk=0.0,
             evidence=evidence,

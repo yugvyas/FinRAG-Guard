@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     claim_decomposition: bool = False
     risk_threshold: float = Field(default=0.5, ge=0.0, le=1.0)  # flag an answer at or above
 
+    # --- Service ---
+    api_url: str = "http://localhost:8000"  # where the Streamlit UI finds the API
+    log_json: bool = True  # JSON log lines from the API (one object per line)
+
     @property
     def llm_model_name(self) -> str:
         """The model the configured provider will call ("extractive" for offline)."""

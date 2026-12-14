@@ -38,6 +38,13 @@ from pathlib import Path
 from finrag.config import get_settings
 from finrag.hallucination.evidence import context_sentences
 from finrag.hallucination.numeric import extract_quantities
+from finrag.hallucination.perturb import (
+    change_number,
+    differs,
+    flip_direction,
+    swap_period,
+    swap_scale,
+)
 from finrag.ingest.loader import read_chunks_jsonl
 from finrag.retrieval.index import HybridIndex
 from finrag.retrieval.router import company_aliases
@@ -140,13 +147,6 @@ def sample(pool: dict[str, dict[str, list[Source]]], per_company: int, rng: rand
 _NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
-def _format_like(value: float, template: str) -> str:
-    """Print ``value`` with the template number's decimals and thousands separators."""
-    decimals = len(template.split(".")[1]) if "." in template else 0
-    text = f"{value:,.{decimals}f}" if "," in template else f"{value:.{decimals}f}"
-    return text
-
-
 def _short_name(chunk: Chunk) -> str:
     aliases = company_aliases(chunk.company)
     name = aliases[-1] if aliases else chunk.ticker
@@ -170,16 +170,6 @@ def _row_cells(row: str) -> tuple[str, list[tuple[str, str]]]:
 def _year(label: str) -> str | None:
     years = re.findall(r"(?:19|20)\d{2}", label)
     return years[0] if len(set(years)) == 1 else None
-
-
-def _differs(a: str, b: str) -> bool:
-    """Two printed values that differ by more than 5% (so the swap is a real error)."""
-    try:
-        x = float(re.sub(r"[^\d.]", "", a))
-        y = float(re.sub(r"[^\d.]", "", b))
-    except ValueError:
-        return False
-    return abs(x - y) > 0.05 * max(abs(x), abs(y), 1e-9)
 
 
 # --------------------------------------------------------------------------------------------
@@ -231,36 +221,11 @@ def paraphrase(src: Source) -> str | None:
 
 
 def number_change(text: str, src: Source, rng: random.Random) -> str | None:
-    quantities = [q for q in extract_quantities(text) if abs(q.raw) >= 1]
-    if not quantities:
-        return None
-    q = rng.choice(quantities)
-    m = _NUM.search(text, q.start)
-    if not m:
-        return None
-    old = m.group(0)
-    for _ in range(10):
-        factor = 1 + rng.choice([-1, 1]) * rng.uniform(0.05, 0.40)
-        new = _format_like(abs(q.raw) * factor, old)
-        if _differs(old, new) and new not in text:
-            return text[: m.start()] + new + text[m.end() :]
-    return None
-
-
-_SCALE_SWAP = {"million": "billion", "billion": "million", "thousand": "million"}
+    return change_number(text, rng)
 
 
 def scale_swap(text: str, src: Source, rng: random.Random) -> str | None:
-    m = re.search(r"\b(million|billion|thousand)\b", text, re.IGNORECASE)
-    if m:
-        word = m.group(1)
-        new = _SCALE_SWAP[word.lower()]
-        new = new.capitalize() if word[0].isupper() else new
-        return text[: m.start()] + new + text[m.end() :]
-    m = re.search(r"(\$\s?\d[\d,.]*)([MB])\b", text)
-    if m:
-        return text[: m.start(2)] + ("B" if m.group(2) == "M" else "M") + text[m.end(2) :]
-    return None
+    return swap_scale(text)
 
 
 def period_swap(text: str, src: Source, rng: random.Random) -> str | None:
@@ -268,20 +233,13 @@ def period_swap(text: str, src: Source, rng: random.Random) -> str | None:
         label, cells = _row_cells(text)
         dated = [(i, v, _year(c)) for i, (v, c) in enumerate(cells) if _year(c) and v]
         for (i, vi, yi), (j, vj, yj) in itertools.pairwise(dated):
-            if yi != yj and _differs(vi, vj):
+            if yi != yj and differs(vi, vj):
                 cells = list(cells)
                 cells[i] = (vi, cells[i][1].replace(yi, yj))
                 cells[j] = (vj, cells[j][1].replace(yj, yi))
                 return f"{label}: " + "; ".join(f"{v} ({c})" if c else v for v, c in cells)
         return None
-    years = sorted({int(y) for y in re.findall(r"\b((?:19|20)\d{2})\b", text)})
-    if not years or not extract_quantities(text):
-        return None
-    if len(years) >= 2:
-        # Swap the two most recent years: each figure now carries the other year's label.
-        a, b = years[-1], years[-2]
-        return re.sub(rf"\b({a}|{b})\b", lambda m: str(b if m.group(1) == str(a) else a), text)
-    return re.sub(rf"\b{years[-1]}\b", str(years[-1] - 1), text)
+    return swap_period(text)
 
 
 _METRIC_SWAPS = [
@@ -310,7 +268,7 @@ def entity_swap(text: str, src: Source, rng: random.Random) -> str | None:
             other, other_cells = _row_cells(row)
             if other == label or not other_cells or not cells:
                 continue
-            if all(_differs(a[0], b[0]) for a, b in zip(cells, other_cells, strict=False)):
+            if all(differs(a[0], b[0]) for a, b in zip(cells, other_cells, strict=False)):
                 others.append(other)
         if not others:
             return None
@@ -323,33 +281,8 @@ def entity_swap(text: str, src: Source, rng: random.Random) -> str | None:
     return None
 
 
-_FLIPS = {
-    "increased": "decreased", "decreased": "increased", "increase": "decrease",
-    "decrease": "increase", "increases": "decreases", "decreases": "increases",
-    "increasing": "decreasing", "decreasing": "increasing", "rose": "fell", "fell": "rose",
-    "grew": "declined", "declined": "grew", "higher": "lower", "lower": "higher",
-    "improved": "worsened", "favorable": "unfavorable", "unfavorable": "favorable",
-}  # fmt: skip
-# Direction words, plus "up"/"down" only where they state a change: "up 3%", "down 40 basis
-# points", "up by $2 million" (not "set up 3 branches").
-_FLIP = re.compile(
-    r"\b(" + "|".join(_FLIPS) + r")\b"
-    r"|\b(up|down)(?=\s+(?:by\b|\d[\d,.]*\s*(?:%|percent\b|basis points?\b|bps\b)))",
-    re.I,
-)
-
-
 def direction_flip(text: str, src: Source, rng: random.Random) -> str | None:
-    if src.sentence.is_table:
-        return None
-
-    def flip(m: re.Match[str]) -> str:
-        word = m.group(0)
-        new = _FLIPS.get(word.lower()) or {"up": "down", "down": "up"}[word.lower()]
-        return new.capitalize() if word[0].isupper() else new
-
-    out = _FLIP.sub(flip, text)
-    return out if out != text else None
+    return None if src.sentence.is_table else flip_direction(text)
 
 
 _FABRICATED = [

@@ -8,14 +8,15 @@ on:
 permissions:
   contents: read
 
+env:
+  # Everything runs offline: no API keys, no model downloads.
+  FINRAG_LLM_PROVIDER: offline
+  FINRAG_EMBEDDER: lsa
+  FINRAG_NLI_BACKEND: lexical
+
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      # Everything runs offline: no API keys, no model downloads.
-      FINRAG_LLM_PROVIDER: offline
-      FINRAG_EMBEDDER: lsa
-      FINRAG_NLI_BACKEND: lexical
     steps:
       - uses: actions/checkout@v4
 
@@ -27,7 +28,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev,api,ui]"
 
       - name: Ruff
         run: |
@@ -37,4 +38,34 @@ jobs:
       - name: Pytest
         run: pytest -m "not ml and not network"
 
-      # Phase 6 adds: docker build, and an eval smoke test that fails below an F1 floor.
+      # The checker's F1 and numeric-corruption recall on a benchmark built from the sample
+      # filings; fails the build below the floors in eval/smoke_eval.py.
+      - name: Eval smoke test
+        run: python eval/smoke_eval.py
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the light image
+        run: docker build -t finrag-guard:ci .
+
+      - name: Start the API on the sample filings and query it
+        run: |
+          docker run -d --name api -p 8000:8000 finrag-guard:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/health && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8000/health | tee health.json
+          grep -q '"index_source":"sample"' health.json
+          curl -fsS -X POST http://localhost:8000/query \
+            -H 'Content-Type: application/json' \
+            -d '{"question": "What was Bluefin'"'"'s fuel expense in 2024?"}' | tee query.json
+          grep -q '"verdict":"supported"' query.json
+
+      - name: API logs
+        if: always()
+        run: docker logs api

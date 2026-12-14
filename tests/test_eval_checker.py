@@ -259,6 +259,14 @@ def test_evaluate_writes_report_and_readme(
         ET.fromstring(svg.read_text())  # well-formed
     assert json_path.exists()
 
+    doc = tmp_path / "docs" / "ARCH.md"
+    doc.parent.mkdir()
+    doc.write_text(f"x\n{ev.SUMMARY_START}\n{ev.SUMMARY_END}\n")
+    ev.update_summary(report, md_path.name, [doc, tmp_path / "missing.md"])
+    summary = doc.read_text()
+    assert "| Hallucination detector F1 (default / calibrated risk) |" in summary
+    assert "not labelled yet" in summary and f"(../eval/reports/{md_path.name})" in summary
+
     readme = tmp_path / "README.md"
     readme.write_text(f"intro\n\n{ev.README_START}\nold\n{ev.README_END}\n\nrest\n")
     ev.update_readme("NEW TABLE", md_path.name, readme)

@@ -217,6 +217,7 @@ class ClaimResult(_Model):
 
     claim: str
     cited_sources: list[int] = Field(default_factory=list)
+    sentence: int = Field(default=0, description="Index of the answer sentence it came from.")
     verdict: Verdict
     risk: float = Field(ge=0.0, le=1.0)
     evidence: list[Evidence] = Field(default_factory=list)
@@ -285,6 +286,88 @@ class RAGAnswer(_Model):
     report: CheckReport | None = None
     llm: str = Field(default="offline", description="Provider and model that wrote the answer.")
     timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------------------------
+# HTTP API (finrag/api) and its clients (the Streamlit UI)
+# --------------------------------------------------------------------------------------------
+
+
+class Injection(_Model):
+    """A fact made wrong on purpose (the UI's "inject a hallucination" button)."""
+
+    kind: str = Field(description="number_change | scale_swap | period_swap | direction_flip")
+    sentence: int = Field(description="Index of the corrupted answer sentence.")
+    original: str
+    corrupted: str
+    answer: str = Field(description="The whole answer with the corrupted sentence in place.")
+
+
+class QueryRequest(_Model):
+    question: str = Field(min_length=1, max_length=2000)
+    k: int | None = Field(default=None, ge=1, le=20, description="Chunks to retrieve.")
+    tickers: list[str] | None = Field(default=None, description="Hard filter; overrides routing.")
+    fiscal_years: list[int] | None = None
+    check: bool = True
+    provider: Literal["offline", "anthropic", "openai", "ollama"] | None = Field(
+        default=None, description="LLM provider for this request (default: the server's)."
+    )
+    model: str | None = Field(default=None, max_length=200)
+    signals: list[Literal["numeric", "nli", "citation", "judge"]] | None = Field(
+        default=None, description="Checker signals to run (default: all that are configured)."
+    )
+
+
+class CheckRequest(_Model):
+    """An answer to audit, with its context: passages (in [n] order), or a question whose
+    retrieved chunks become the context."""
+
+    answer: str = Field(min_length=1, max_length=20_000)
+    context: list[str] | list[Chunk] | None = None
+    question: str | None = Field(default=None, max_length=2000)
+    k: int | None = Field(default=None, ge=1, le=20)
+    tickers: list[str] | None = None
+    signals: list[Literal["numeric", "nli", "citation", "judge"]] | None = None
+
+
+class CheckResponse(_Model):
+    report: CheckReport
+    sources: list[RetrievedChunk] = Field(
+        default_factory=list, description="The context that was checked against, in [n] order."
+    )
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+class IngestResponse(_Model):
+    filings: list[str] = Field(description="Doc ids parsed in this request.")
+    chunks_added: int
+    total_chunks: int
+    saved: bool = Field(description="False when the index directory isn't writable.")
+    timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+class HealthResponse(_Model):
+    status: Literal["ok"] = "ok"
+    chunks: int
+    filings: int
+    tickers: list[str]
+    fiscal_years: list[int]
+    index_source: str = Field(description="Where the index came from: its directory, or 'sample'.")
+    llm: str
+    offline: bool
+
+
+class StageLatency(_Model):
+    count: int
+    p50_ms: float
+    p95_ms: float
+
+
+class MetricsResponse(_Model):
+    requests: dict[str, int] = Field(description="Requests per endpoint.")
+    errors: dict[str, int] = Field(description="4xx/5xx responses per endpoint.")
+    latency: dict[str, StageLatency] = Field(description="Per request and per pipeline stage.")
+    uptime_s: float
 
 
 # --------------------------------------------------------------------------------------------

@@ -1,0 +1,19 @@
+# Only pyproject.toml, README.md, finrag/, app/ and data/sample/ go into the image.
+.git
+.github
+.venv
+.claude
+.impeccable
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+artifacts
+data/raw
+docs
+eval
+scripts
+tests
+*.pdf

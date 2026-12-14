@@ -15,8 +15,9 @@ relevant section before starting a phase. Work one phase at a time; each phase h
 - **Checker:** claims → evidence alignment (BM25 top-3 sentences + cited chunk's best) → 4 signals:
   numeric verifier (domain core), NLI, citation check, optional LLM judge → aggregation.
   Input is `(answer, context chunks)` so it can audit any RAG system.
-- **Surfaces:** `finrag/cli.py` (`finrag ingest|ask|check|eval`), `finrag/api/main.py` (FastAPI),
-  `app/streamlit_app.py`.
+- **Surfaces:** `finrag/cli.py` (`finrag ingest|index|search|ask|check|serve`),
+  `finrag/api/main.py` (FastAPI), `app/streamlit_app.py` (talks only to the API).
+  Design doc: `docs/ARCHITECTURE.md`.
 
 ## Conventions
 
@@ -38,11 +39,13 @@ relevant section before starting a phase. Work one phase at a time; each phase h
 ## Commands
 
 ```bash
-make install   # create .venv (Python 3.11) and install the package with [dev] extras
+make install   # create .venv (Python 3.11) and install the package with [dev,api,ui] extras
 make test      # pytest (offline)
 make lint      # ruff check + ruff format --check
 make format    # ruff format + ruff check --fix
 make eval      # retrieval ablation, benchmark build, checker eval → eval/reports/ + README (real index)
+make smoke     # CI eval smoke test on data/sample (F1 and numeric-recall floors)
+make serve     # API on :8000 (/docs);  make ui → Streamlit on :8501;  make docker → compose up
 
 finrag -v ingest data/sample          # parse + chunk a folder; prints per-Item chunk counts
 finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Item 8
@@ -139,6 +142,26 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
 - Real-world set: `collect_real_claims.py` appends to `eval/real_world_unlabelled.jsonl`
   (git-ignored); labelled lines go in `eval/real_world.jsonl`, reported when present.
 
+## Service notes
+
+- The API (`finrag/api/main.py`) loads the index once in the lifespan handler; with none in
+  `FINRAG_INDEX_DIR` it indexes `data/sample` in memory (`index_source: "sample"`). Tests use
+  `create_app(Settings(...))`, never the module-level `app`.
+- LLM clients and checkers are cached per (provider, model, signals). Missing keys surface as
+  502, bad config (no `FINRAG_LLM_MODEL` for openai, unknown signals) as 400/422.
+- `/ingest` only reads folders under `FINRAG_DATA_DIR` and strips directories from uploaded
+  names; it rebuilds the whole index (seconds) off the event loop, one ingest at a time.
+- Request/response models live in `finrag/schemas.py`. The UI's HTML comes from
+  `finrag/render.py` (pure, tested); verdicts carry a mark as well as a colour.
+- `finrag/hallucination/perturb.py` holds the text corruptions shared by the benchmark and the
+  UI's "Inject a hallucination" button. Changing them changes `eval/benchmark.jsonl`: rebuild it
+  and check the diff.
+- README and `docs/ARCHITECTURE.md` results sit between `<!-- headline:* -->`,
+  `<!-- checker-eval:* -->` and `<!-- retrieval-ablation:* -->` markers, rewritten by `make eval`.
+- Docker: one image for both services (`EXTRAS=api,ui` light, `api,ui,ml` full with models baked
+  in); compose mounts `./artifacts`. Docker was not available when Phase 6 was written, so the
+  image build is first verified by CI.
+
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
@@ -148,4 +171,4 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
 - [x] Phase 4: hallucination checker (95 tests; lexical NLI only, DeBERTa and judge untested live)
 - [x] Phase 5: benchmark and eval (synthetic benchmark + report; real-world labels, LLM judge,
   DeBERTa and non-offline backends need the user's keys/labelling and are reported as not run)
-- [ ] Phase 6: API, UI, Docker, CI eval smoke test
+- [x] Phase 6: API, UI, Docker, CI eval smoke test (400 tests; image build untested locally)

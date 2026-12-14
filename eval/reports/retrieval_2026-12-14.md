@@ -4,9 +4,9 @@
 
 | System | Recall@1 | Recall@3 | Recall@6 | MRR@6 | nDCG@6 | ms/query |
 |---|---|---|---|---|---|---|
-| bm25 | 0.420 | 0.760 | 0.820 | 0.580 | 0.453 | 6 |
+| bm25 | 0.420 | 0.760 | 0.820 | 0.580 | 0.453 | 5 |
 | dense | 0.420 | 0.680 | 0.760 | 0.550 | 0.413 | 1 |
-| hybrid | 0.460 | 0.760 | 0.860 | 0.606 | 0.464 | 8 |
+| hybrid | 0.460 | 0.760 | 0.860 | 0.606 | 0.464 | 7 |
 | hybrid+rerank | - | - | - | - | - | skipped: re-ranking needs the ml extra (pip install -e '.[ml]') |
 
 ## Recall@6 by question kind

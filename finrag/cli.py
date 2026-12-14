@@ -237,7 +237,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--fail-on-flag", action="store_true", help="exit 2 if the answer is flagged"
     )
     check.set_defaults(func=_cmd_check)
+
+    serve = sub.add_parser("serve", help="run the HTTP API (needs the api extra)")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--reload", action="store_true", help="restart on code changes")
+    serve.set_defaults(func=_cmd_serve)
     return parser
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+    except ImportError:
+        print("The API needs the api extra: pip install -e '.[api]'", file=sys.stderr)
+        return 1
+    uvicorn.run("finrag.api.main:app", host=args.host, port=args.port, reload=args.reload)
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
