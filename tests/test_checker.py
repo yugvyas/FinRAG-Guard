@@ -16,7 +16,7 @@ from finrag.ingest.loader import load_corpus
 from finrag.llm.providers import ExtractiveLLM
 from finrag.pipeline import Pipeline
 from finrag.retrieval.index import HybridIndex
-from finrag.schemas import ClaimResult, RetrievedChunk, Verdict
+from finrag.schemas import Chunk, Claim, ClaimResult, RetrievedChunk, Verdict
 
 SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample"
 FUEL_Q = "What was Bluefin's fuel expense in 2024?"
@@ -80,6 +80,20 @@ def test_extractive_answers_check_out(checker: Checker, index: HybridIndex, ques
     report = checker.check(generate(question, sources, ExtractiveLLM()), sources)
     assert report.claims and not report.flagged
     assert all(c.verdict == Verdict.SUPPORTED for c in report.claims)
+
+
+def test_citing_a_chunk_with_the_same_words_but_other_numbers_is_bad(checker: Checker) -> None:
+    def chunk(n: int, text: str) -> Chunk:
+        return Chunk(id=f"X_FY2024_10-K::item2::000{n}", doc_id="X_FY2024_10-K",
+                     company="X", ticker="X", fiscal_year=2024, section="2", is_table=True,
+                     text=text)  # fmt: skip
+
+    context = [chunk(1, "Office space: 31,028; 9,160"), chunk(2, "Office space: 12,400; 3,100")]
+    result = checker.check_claims(
+        [Claim(text="Office space: 31,028; 9,160", cited_sources=[2])], context
+    ).claims[0]
+    assert result.citation_ok is False
+    assert result.verdict != Verdict.SUPPORTED
 
 
 def test_citation_checks(checker: Checker, index: HybridIndex) -> None:

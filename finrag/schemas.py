@@ -285,3 +285,28 @@ class RAGAnswer(_Model):
     report: CheckReport | None = None
     llm: str = Field(default="offline", description="Provider and model that wrote the answer.")
     timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------------------------
+# Evaluation benchmark
+# --------------------------------------------------------------------------------------------
+
+
+class BenchmarkItem(_Model):
+    """One labelled claim: a real filing sentence, a paraphrase, or a controlled corruption."""
+
+    id: str
+    split: Literal["dev", "test"]
+    ticker: str
+    section: str = Field(description="Item code of the source chunk.")
+    kind: Literal["prose", "table"]
+    claim: str
+    cited_sources: list[int] = Field(description="The claim's [n] citations into the context.")
+    label: Literal["supported", "hallucinated"]
+    perturbation: str = Field(
+        description="none | paraphrase | number_change | scale_swap | period_swap | "
+        "entity_swap | direction_flip | fabrication | wrong_citation"
+    )
+    context_chunk_ids: list[str] = Field(description="The context, in [n] order.")
+    source_chunk_id: str
+    source_sentence: str

@@ -130,6 +130,13 @@ def test_table_columns_give_years() -> None:
     assert all(q.context == frozenset({"servic"}) for q in qs)
 
 
+def test_a_unit_word_may_sit_between_value_and_column() -> None:
+    qs = extract_quantities(
+        "Lease term: 11.9 years (December 31, 2024); 10.2 years (December 31, 2023)"
+    )
+    assert [(q.raw, q.year) for q in qs] == [(11.9, 2024), (10.2, 2023)]
+
+
 def test_a_single_free_year_dates_the_sentence() -> None:
     assert one("During 2024, revenue was $4.8 billion.").year == 2024
 

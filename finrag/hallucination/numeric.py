@@ -85,7 +85,8 @@ _YEAR_AFTER = re.compile(
 # million", "compared with $4.4 billion", "versus 39.8%".
 _PRIOR = re.compile(r"\b(?:from|compared\s+(?:to|with)|versus|vs\.?)\s*$", re.IGNORECASE)
 # A rendered table cell's column label: "1,707 (2024)" or "6.08 (September 28, 2024)".
-_COLUMN_AFTER = re.compile(r"^\s*\((?P<label>[^()]*)\)")
+# A unit word may sit in between: "11.9 years (December 31, 2023)".
+_COLUMN_AFTER = re.compile(r"^\s*(?:[A-Za-z]+\s+){0,2}\((?P<label>[^()]*)\)")
 # A rendered table row: "Label: value (column); value (column)".
 _ROW_LABEL = re.compile(r"^(?P<label>[^:;]{1,160}):\s+(?=[-\u2212\u2013$(\d.])")
 

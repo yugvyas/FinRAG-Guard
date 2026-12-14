@@ -270,11 +270,12 @@ class Checker:
         }
 
         def support(i: int) -> float:
-            num = 0.0
+            # A claim with numbers is supported only where its numbers are: a sentence that
+            # shares its words but not its figures doesn't count.
             if quantities:
                 found = verify(claim.text, [sentences[i]], rel_tol=s.numeric_rel_tol, ignore=names)
-                num = sum(c.status == NumericStatus.MATCH for c in found.checks) / quantities
-            return max(num, entail_by_sentence.get(i, 0.0))
+                return sum(c.status == NumericStatus.MATCH for c in found.checks) / quantities
+            return entail_by_sentence.get(i, 0.0)
 
         scored = {i: support(i) for i in candidates}
         best = max(scored.values(), default=0.0)

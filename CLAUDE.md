@@ -42,7 +42,7 @@ make install   # create .venv (Python 3.11) and install the package with [dev] e
 make test      # pytest (offline)
 make lint      # ruff check + ruff format --check
 make format    # ruff format + ruff check --fix
-make eval      # regenerate every reported metric into eval/reports/ + README (needs the real index)
+make eval      # retrieval ablation, benchmark build, checker eval → eval/reports/ + README (real index)
 
 finrag -v ingest data/sample          # parse + chunk a folder; prints per-Item chunk counts
 finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Item 8
@@ -51,6 +51,9 @@ finrag search "question" [--mode bm25|dense|hybrid] [--rerank]   # prints routin
 python eval/retrieval_eval.py         # retrieval ablation; --update-readme rewrites the README table
 finrag ask "question" [--provider offline|anthropic|openai|ollama] [--json] [--no-check]
 finrag check "answer [1]." [--question Q | --context ctx.json | --from-json ask.json] [--fail-on-flag]
+python eval/build_benchmark.py        # → eval/benchmark.jsonl (seeded; same index → same file)
+python eval/run_eval.py [--update-readme] [--backends offline,ollama] [--judge]   # checker report
+python eval/collect_real_claims.py --provider ollama   # unlabelled real claims to hand-label
 SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
 
@@ -116,8 +119,25 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
   (right fact, wrong source → unverifiable). Risk weights are hand-set in `RiskWeights`; Phase 5
   refits them from `features(ClaimResult)`. `Checker(signals=...)` switches signals off for
   ablations.
+- A cited chunk supports a claim with numbers only through those numbers (word overlap alone
+  doesn't count), so a citation to a sibling table row with other figures is caught.
 - Known limit: a pronoun subject ("It was $610 million") leaves its number `absent`;
   `FINRAG_CLAIM_DECOMPOSITION` has the LLM repeat the subject.
+
+## Eval notes
+
+- `eval/benchmark.jsonl` (committed) is generated from the real index by
+  `eval/build_benchmark.py`: 50 numeric sentences/rows per company, stratified by Item, each
+  giving the original, a paraphrase when a template fits, and 2 corruptions of the least-used
+  applicable types. Companies split 30/70 dev/test (`DEV_SHARE`); dev only fits the risk
+  calibration. Labels are by construction: check the generator, not individual items.
+- Fix checker bugs from **dev** misses only; test numbers are reported, never tuned against.
+- `eval/run_eval.py` writes `eval/reports/checker_<date>.{json,md}` plus two SVG charts
+  (`eval/charts.py`, hand-written, validated palette, dark-mode aware). The weak-spot list in
+  the report and README is generated from thresholds (`WEAK_RECALL`, `WEAK_FALSE_FLAGS`);
+  the reason text per claim type is in `WHY`, so keep it true when the checker changes.
+- Real-world set: `collect_real_claims.py` appends to `eval/real_world_unlabelled.jsonl`
+  (git-ignored); labelled lines go in `eval/real_world.jsonl`, reported when present.
 
 ## Status
 
@@ -126,5 +146,6 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
 - [x] Phase 2: retrieval (gate met with LSA; BGE and re-rank rows need `[ml]` and are not run yet)
 - [x] Phase 3: generation (all 4 providers behind `LLM.complete`; only offline run for real)
 - [x] Phase 4: hallucination checker (95 tests; lexical NLI only, DeBERTa and judge untested live)
-- [ ] Phase 5: benchmark and eval
+- [x] Phase 5: benchmark and eval (synthetic benchmark + report; real-world labels, LLM judge,
+  DeBERTa and non-offline backends need the user's keys/labelling and are reported as not run)
 - [ ] Phase 6: API, UI, Docker, CI eval smoke test

@@ -27,6 +27,8 @@ format:
 
 eval:  ## Regenerates every metric in the README (needs the real index: finrag ingest data/raw && finrag index)
 	.venv/bin/python eval/retrieval_eval.py --update-readme
+	.venv/bin/python eval/build_benchmark.py
+	.venv/bin/python eval/run_eval.py --update-readme
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .coverage build dist *.egg-info
