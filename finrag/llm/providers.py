@@ -27,7 +27,7 @@ import httpx
 
 from finrag.config import Settings, get_settings
 from finrag.generation import NO_ANSWER, PromptSource, parse_prompt
-from finrag.ingest.chunker import header_rows
+from finrag.ingest.chunker import header_rows, table_sentences
 from finrag.retrieval.router import parse_fiscal_years, strip_years
 from finrag.text import expand_abbreviations, split_sentences, tokenize
 
@@ -239,34 +239,15 @@ def _terms(text: str) -> set[str]:
     return set(tokenize(text, drop_stopwords=True, stem_words=True))
 
 
-def _render_row(row: str, columns: list[str] | None) -> str:
-    """Row + column labels → prose-like text.
-
-    'Services | 1,707 | 1,505' + columns ['2024', '2023'] → 'Services: 1,707 (2024); 1,505 (2023)'
-    """
-    cells = [c.strip() for c in row.split(" | ")]
-    label, values = cells[0], cells[1:]
-    if columns and len(columns) in (len(values), len(values) + 1):
-        columns = columns[-len(values) :]
-        parts = [f"{v} ({c})" for v, c in zip(values, columns, strict=True) if v]
-    else:
-        parts = [v for v in values if v]
-    return f"{label}: {'; '.join(parts)}" if parts else label
-
-
 def _candidates(source: PromptSource) -> list[_Candidate]:
     if source.is_table:
         rows = [r for r in source.text.split("\n") if r.strip()]
         head = header_rows(rows)
-        multi = [h for h in head if " | " in h]
-        columns = [c.strip() for c in multi[-1].split(" | ")] if multi else None
         context = frozenset(_terms(" ".join([source.caption or "", *head])))
-        out = []
-        for i, row in enumerate(rows[len(head) :]):
-            if " | " in row:
-                text = _render_row(row, columns)
-                out.append(_Candidate(source, i, text, frozenset(_terms(text)), context))
-        return out
+        return [
+            _Candidate(source, i, text, frozenset(_terms(text)), context)
+            for i, text in enumerate(table_sentences(source.text))
+        ]
     return [
         _Candidate(source, i, s.strip(), frozenset(_terms(s)))
         for i, s in enumerate(split_sentences(source.text))

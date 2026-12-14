@@ -108,7 +108,10 @@ class Settings(BaseSettings):
     numeric_rel_tol: float = Field(default=0.02, ge=0.0)
     contradict_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     entail_threshold: float = Field(default=0.55, ge=0.0, le=1.0)
-    use_llm_judge: bool = False
+    use_llm_judge: bool = False  # Signal D, with the FINRAG_LLM_PROVIDER model
+    # Ask the LLM to split compound sentences into atomic claims (not with the offline provider).
+    claim_decomposition: bool = False
+    risk_threshold: float = Field(default=0.5, ge=0.0, le=1.0)  # flag an answer at or above
 
     @property
     def llm_model_name(self) -> str:
@@ -133,6 +136,7 @@ class Settings(BaseSettings):
             and self.nli_backend == "lexical"
             and not self.rerank
             and not self.use_llm_judge
+            and not self.claim_decomposition
         )
 
 

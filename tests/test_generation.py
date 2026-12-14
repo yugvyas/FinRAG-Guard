@@ -15,8 +15,9 @@ from finrag.generation import (
     generate,
     parse_prompt,
 )
+from finrag.ingest.chunker import render_row
 from finrag.ingest.loader import load_corpus
-from finrag.llm.providers import ExtractiveLLM, _render_row
+from finrag.llm.providers import ExtractiveLLM
 from finrag.retrieval.index import HybridIndex
 from finrag.schemas import Chunk, RetrievedChunk
 from finrag.text import extract_citations, split_sentences
@@ -202,4 +203,4 @@ def test_extractive_takes_one_row_per_table() -> None:
     ],
 )  # fmt: skip
 def test_render_row(row: str, columns: list[str] | None, rendered: str) -> None:
-    assert _render_row(row, columns) == rendered
+    assert render_row(row, columns) == rendered

@@ -41,6 +41,7 @@ finrag index                  # BM25 + LSA index in artifacts/index/ (a few seco
 finrag search "How fast did Azure grow in fiscal 2025?"
 finrag ask "What was Apple's diluted EPS in fiscal 2025?"   # cited answer, offline by default
 FINRAG_LLM_PROVIDER=anthropic finrag ask "..."              # or openai / ollama (see .env.example)
+finrag check "Apple's diluted EPS was $8.12 in fiscal 2025 [1]." --question "Apple diluted EPS fiscal 2025"
 make eval                     # retrieval eval → eval/reports/ and the table above
 ```
 

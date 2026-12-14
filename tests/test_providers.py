@@ -243,7 +243,7 @@ def test_same_question_through_every_provider(
     _, cited = extract_citations(result.answer.split(". ")[0])
     assert cited
     assert result.llm == llm.name
-    assert set(result.timings_ms) == {"retrieve", "generate"}
+    assert set(result.timings_ms) == {"retrieve", "generate", "check"}
 
 
 def test_make_llm_defaults_to_offline() -> None:

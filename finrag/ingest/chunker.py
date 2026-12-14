@@ -96,6 +96,35 @@ def header_rows(rows: list[str]) -> list[str]:
     return []
 
 
+def column_labels(header: list[str]) -> list[str] | None:
+    """The last multi-cell header row as column labels: ['2024', '2023', 'Change']."""
+    multi = [h for h in header if " | " in h]
+    return [c.strip() for c in multi[-1].split(" | ")] if multi else None
+
+
+def render_row(row: str, columns: list[str] | None) -> str:
+    """Row + column labels → prose-like text.
+
+    'Services | 1,707 | 1,505' + columns ['2024', '2023'] → 'Services: 1,707 (2024); 1,505 (2023)'
+    """
+    cells = [c.strip() for c in row.split(" | ")]
+    label, values = cells[0], cells[1:]
+    if columns and len(columns) in (len(values), len(values) + 1):
+        columns = columns[-len(values) :]
+        parts = [f"{v} ({c})" for v, c in zip(values, columns, strict=True) if v]
+    else:
+        parts = [v for v in values if v]
+    return f"{label}: {'; '.join(parts)}" if parts else label
+
+
+def table_sentences(text: str) -> list[str]:
+    """A table chunk's data rows, each rendered with its column labels (see render_row)."""
+    rows = [r for r in text.split("\n") if r.strip()]
+    head = header_rows(rows)
+    columns = column_labels(head)
+    return [render_row(r, columns) for r in rows[len(head) :] if " | " in r]
+
+
 def split_table(rows: list[str], max_chars: int) -> list[list[str]]:
     """Split table rows into pieces of at most ``max_chars`` (unless a single row is longer),
     repeating the header rows at the top of each piece. Rows are never cut."""

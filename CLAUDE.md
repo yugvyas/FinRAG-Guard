@@ -49,7 +49,8 @@ finrag ingest data/raw --strict       # exit 1 if any filing lacks Item 7 or Ite
 finrag index                          # build artifacts/index/ from chunks.jsonl (BM25 + LSA, ~3 s)
 finrag search "question" [--mode bm25|dense|hybrid] [--rerank]   # prints routing + top chunks
 python eval/retrieval_eval.py         # retrieval ablation; --update-readme rewrites the README table
-finrag ask "question" [--provider offline|anthropic|openai|ollama] [--json]   # cited answer
+finrag ask "question" [--provider offline|anthropic|openai|ollama] [--json] [--no-check]
+finrag check "answer [1]." [--question Q | --context ctx.json | --from-json ask.json] [--fail-on-flag]
 SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
 
@@ -100,12 +101,30 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
   coverage of the question's topic words; its misses are abstentions or off-target sentences,
   never invented facts. Don't tune it against eval questions.
 
+## Checker notes
+
+- `hallucination/numeric.py` is the core. Every number regex there has a comment and a test in
+  `tests/test_numeric.py`. Years, dates, Item/Note/Tier numbers and `(1)` footnotes are not
+  values; `(1,234)` and `(5.2)%` are negatives. Table rows are checked as rendered sentences
+  ("Fuel: 455 (2024); 512 (2023)", from `chunker.table_sentences`) with the caption's scale,
+  except per-share rows. A number after "from" / "compared with" is the prior year's.
+- Match vs mismatch needs context: the claim number's nearby content words (company names
+  removed) must overlap the evidence number's. No overlap → `absent`, never `mismatch`.
+- Lexical NLI squares coverage and damps contradictions from 1-2 word claims; evidence that
+  states the claim outright (entail >= 0.95) overrides clashes with other sentences.
+- Deliberate addition to the plan's rules: **supported** also needs `citation_ok` not False
+  (right fact, wrong source → unverifiable). Risk weights are hand-set in `RiskWeights`; Phase 5
+  refits them from `features(ClaimResult)`. `Checker(signals=...)` switches signals off for
+  ablations.
+- Known limit: a pronoun subject ("It was $610 million") leaves its number `absent`;
+  `FINRAG_CLAIM_DECOMPOSITION` has the LLM repeat the subject.
+
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
 - [x] Phase 1: data and ingestion (20 real 10-Ks → 13,247 chunks, Items 7 and 8 in all 20)
 - [x] Phase 2: retrieval (gate met with LSA; BGE and re-rank rows need `[ml]` and are not run yet)
 - [x] Phase 3: generation (all 4 providers behind `LLM.complete`; only offline run for real)
-- [ ] Phase 4: hallucination checker
+- [x] Phase 4: hallucination checker (95 tests; lexical NLI only, DeBERTa and judge untested live)
 - [ ] Phase 5: benchmark and eval
 - [ ] Phase 6: API, UI, Docker, CI eval smoke test

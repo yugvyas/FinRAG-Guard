@@ -1,7 +1,7 @@
 """Command-line entry point: ``finrag ingest | ask | check | eval``.
 
-``ingest`` (Phase 1), ``index`` and ``search`` (Phase 2) and ``ask`` (Phase 3) exist so far;
-``check`` and ``eval`` arrive with their phases.
+``ingest`` (Phase 1), ``index`` and ``search`` (Phase 2), ``ask`` (Phase 3) and ``check``
+(Phase 4) exist so far; ``eval`` arrives with Phase 5.
 """
 
 from __future__ import annotations
@@ -12,9 +12,13 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from finrag import __version__
 from finrag.config import get_settings
+
+if TYPE_CHECKING:
+    from finrag.schemas import CheckReport
 
 
 def _cmd_ingest(args: argparse.Namespace) -> int:
@@ -76,6 +80,24 @@ def _cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_report(report: CheckReport | None) -> None:
+    if report is None:
+        return
+    if not report.claims:
+        print("\nCheck: no factual claims to verify.")
+        return
+    print("\nCheck:")
+    for c in report.claims:
+        cites = "".join(f"[{n}]" for n in c.cited_sources) or "[-]"
+        print(f"  {c.verdict.value:<12} risk {c.risk:.2f}  {cites} {c.claim}")
+        for reason in c.reasons:
+            if not reason.startswith("nli:"):
+                print(f"      - {reason}")
+    flag = "FLAGGED" if report.flagged else "ok"
+    print(f"  faithfulness {report.faithfulness:.2f}, hallucination rate "
+          f"{report.hallucination_rate:.2f}, max risk {report.max_risk:.2f}: {flag}")  # fmt: skip
+
+
 def _cmd_ask(args: argparse.Namespace) -> int:
     from finrag.llm.providers import LLMError
     from finrag.pipeline import Pipeline
@@ -88,7 +110,9 @@ def _cmd_ask(args: argparse.Namespace) -> int:
         settings = settings.model_copy(update=updates)
     try:
         pipeline = Pipeline.from_settings(settings, args.index)
-        result = pipeline.ask(args.question, args.k, tickers=args.ticker or None)
+        result = pipeline.ask(
+            args.question, args.k, tickers=args.ticker or None, check=not args.no_check
+        )
     except (LLMError, FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -96,13 +120,56 @@ def _cmd_ask(args: argparse.Namespace) -> int:
         print(result.model_dump_json(indent=2))
         return 0
     print(result.answer)
-    print(f"\n({result.llm}; retrieve {result.timings_ms['retrieve']:.0f} ms, "
-          f"generate {result.timings_ms['generate']:.0f} ms)")  # fmt: skip
+    times = ", ".join(f"{k} {v:.0f} ms" for k, v in result.timings_ms.items())
+    print(f"\n({result.llm}; {times})")
+    _print_report(result.report)
     print("\nSources:")
     for n, r in enumerate(result.sources, 1):
         c = r.chunk
         print(f"  [{n}] {c.ticker} FY{c.fiscal_year} Item {c.section} {c.section_title}  {c.id}")
     return 0
+
+
+def _cmd_check(args: argparse.Namespace) -> int:
+    import json
+
+    from finrag.hallucination.checker import Checker
+    from finrag.hallucination.evidence import chunks_from_json
+    from finrag.retrieval.index import HybridIndex
+    from finrag.schemas import Chunk
+    from finrag.text import extract_citations, split_sentences
+
+    settings = get_settings()
+    answer = sys.stdin.read() if args.answer == "-" else args.answer
+    try:
+        context: list[Chunk]
+        if args.from_json or args.context:
+            data = json.loads(Path(args.from_json or args.context).read_text(encoding="utf-8"))
+            if args.from_json and not answer:
+                answer = str(data.get("answer", ""))
+            context = chunks_from_json(data)
+        else:
+            # No context given: retrieve it with the question, or with the answer itself.
+            query = args.question or " ".join(
+                extract_citations(s)[0] for s in split_sentences(answer or "")
+            )
+            index = HybridIndex.load(args.index or settings.index_dir, settings)
+            context = [r.chunk for r in index.search(query, args.k, tickers=args.ticker or None)]
+        if not answer:
+            raise ValueError("no answer to check: pass it as an argument, '-' or --from-json")
+        report = Checker.from_settings(settings).check(answer, context)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(report.model_dump_json(indent=2))
+    else:
+        print(answer.strip())
+        _print_report(report)
+        print("\nSources:")
+        for n, c in enumerate(context, 1):
+            print(f"  [{n}] {c.ticker or '-'} FY{c.fiscal_year or '?'} {c.id}")
+    return 2 if args.fail_on_flag and report.flagged else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -148,7 +215,28 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--ticker", action="append", help="restrict to a ticker (repeatable)")
     ask.add_argument("--index", type=Path, help="default: FINRAG_INDEX_DIR")
     ask.add_argument("--json", action="store_true", help="print the full RAGAnswer as JSON")
+    ask.add_argument("--no-check", action="store_true", help="skip the hallucination check")
     ask.set_defaults(func=_cmd_ask)
+
+    check = sub.add_parser(
+        "check",
+        help="check an answer's claims against its sources",
+        description="Label each claim supported / contradicted / unverifiable with a risk "
+        "score. Sources come from --from-json (a `finrag ask --json` result), --context (a JSON "
+        "list of chunks or strings), or are retrieved with --question (default: the answer).",
+    )
+    check.add_argument("answer", nargs="?", default="", help="answer text with [n] citations, or -")
+    check.add_argument("--question", help="retrieve the sources with this question")
+    check.add_argument("--context", type=Path, help="JSON file: list of chunks or strings")
+    check.add_argument("--from-json", type=Path, help="a RAGAnswer JSON from `finrag ask --json`")
+    check.add_argument("-k", type=int, default=None, help="sources to retrieve")
+    check.add_argument("--ticker", action="append", help="restrict retrieval to a ticker")
+    check.add_argument("--index", type=Path, help="default: FINRAG_INDEX_DIR")
+    check.add_argument("--json", action="store_true", help="print the CheckReport as JSON")
+    check.add_argument(
+        "--fail-on-flag", action="store_true", help="exit 2 if the answer is flagged"
+    )
+    check.set_defaults(func=_cmd_check)
     return parser
 
 

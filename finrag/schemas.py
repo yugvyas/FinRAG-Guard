@@ -120,6 +120,37 @@ class Verdict(StrEnum):
     UNVERIFIABLE = "unverifiable"
 
 
+class Claim(_Model):
+    """One checkable statement from an answer, with the sources it cites."""
+
+    text: str = Field(description="The claim with its [n] markers removed.")
+    cited_sources: list[int] = Field(default_factory=list)
+    sentence: int = Field(default=0, description="Index of the answer sentence it came from.")
+
+
+class ContextSentence(_Model):
+    """One sentence (or rendered table row) of a context chunk: the unit evidence is made of."""
+
+    text: str
+    chunk_id: str
+    source_index: int = Field(description="The [n] number of its chunk (1-based).")
+    fiscal_year: int | None = None
+    scale: float | None = Field(
+        default=None, description="Multiplier from a table caption: 1e6 for 'in millions'."
+    )
+    is_table: bool = False
+    company: str = ""
+    ticker: str = ""
+    caption: str | None = None
+
+    @property
+    def premise(self) -> str:
+        """What NLI and BM25 read: who said it, the table caption, then the sentence."""
+        who = f"{self.company} ({self.ticker})" if self.ticker else self.company
+        parts = [p for p in (who, (self.caption or "").rstrip(" :")) if p]
+        return f"{' | '.join(parts)}: {self.text}" if parts else self.text
+
+
 class NumericStatus(StrEnum):
     MATCH = "match"
     MISMATCH = "mismatch"
@@ -137,6 +168,39 @@ class NumericCheck(_Model):
     status: NumericStatus
     evidence_text: str | None = None
     evidence_value: float | None = None
+
+
+class NumericReport(_Model):
+    """Signal A for one claim: every quantity checked, plus the direction and period checks."""
+
+    checks: list[NumericCheck] = Field(default_factory=list)
+    direction_mismatch: bool = False
+    period_mismatch: bool = False
+    reasons: list[str] = Field(default_factory=list)
+
+    @property
+    def has_mismatch(self) -> bool:
+        return any(c.status == NumericStatus.MISMATCH for c in self.checks)
+
+    @property
+    def all_match(self) -> bool:
+        """True when every quantity was found (and vacuously when there are none)."""
+        return all(c.status == NumericStatus.MATCH for c in self.checks)
+
+    @property
+    def absent_share(self) -> float:
+        if not self.checks:
+            return 0.0
+        return sum(c.status == NumericStatus.ABSENT for c in self.checks) / len(self.checks)
+
+
+class JudgeVerdict(_Model):
+    """Signal D: the LLM judge's answer, after its quote was checked against the context."""
+
+    verdict: Verdict
+    evidence_quote: str | None = None
+    reason: str = ""
+    quote_found: bool = False
 
 
 class Evidence(_Model):
