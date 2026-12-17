@@ -300,7 +300,14 @@ def test_real_world_with_no_hallucinations_reports_false_flags_not_f1() -> None:
     assert "25% of the 4 claims hand-labelled supported were flagged" in text
     assert "recall on real hallucinations is unmeasured" in text
     both = {"metrics": ev.detector_metrics([1, 0], [1, 0], [0.9, 0.1]), "n": 2, "hallucinated": 1}
-    assert ev.real_world_line(both).startswith("F1 1.000 on 2 claims (1 hallucinated)")
+    assert ev.real_world_line(both).startswith("2 claims: caught 1 of 1 hallucinated claims;")
+    weak = ev.render_weak_spots({"per_type": {}, "real_world": both, "ablations": {}})
+    assert "100% of real hallucinations caught (only 1 hallucinated claims" in weak
+    rows = [{"llm": "a"}, {"llm": "a"}, {"llm": "b"}]
+    assert ev.by_llm(rows, [1, 0, 0], [1, 1, 0]) == {
+        "a": {"n": 2, "hallucinated": 1, "caught": 1, "supported": 1, "false_flags": 1},
+        "b": {"n": 1, "hallucinated": 0, "caught": 0, "supported": 1, "false_flags": 0},
+    }
     assert ev.real_world_line({"skipped": "x"}) == "not labelled yet"
     dev = {**rw, "split": "dev"}
     assert ev.real_world_line(dev).endswith("(dev set: checker fixes were found on it)")

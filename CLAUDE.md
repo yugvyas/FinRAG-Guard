@@ -153,8 +153,10 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
   checker's verdict) and appends labels to `eval/real_world.jsonl`, reported when present.
   Labels carry `split`: the first 51 are `dev` (the checker was fixed on misses in them);
   the labeller writes `test` by default, and the report uses test labels once any exist.
-  The local model is `qwen3:8b` (pass `--model`; the config default `llama3.1:8b` isn't
-  pulled); it reasons before answering, so run it with `FINRAG_LLM_MAX_TOKENS=4000`.
+  Local models (pass `--model`; the config default `llama3.1:8b` isn't pulled): `qwen3:8b`
+  reasons before answering, so run it with `FINRAG_LLM_MAX_TOKENS=4000`; it made no
+  hallucinations in 118 claims. `llama3.2:3b` is fast and sloppier, the source of the real
+  hallucinations. The report gives the catch count and a per-model table, not a bare F1.
 
 ## Service notes
 

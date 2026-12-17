@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 414" width="600" height="414" role="img" aria-label="Share of claims flagged per claim type on the test split">
+<style>text{font-family:system-ui, -apple-system, 'Segoe UI', sans-serif;fill:#191919}.muted{fill:#666666}.bg{fill:#ffffff}.grid{stroke:#e7e7e7;stroke-width:1}.axis{stroke:#c2c2c2;stroke-width:1}.ref{stroke:#c2c2c2;stroke-dasharray:4 4}.s0{stroke:#257de0;fill:#257de0}.s1{stroke:#f47230;fill:#f47230}.line{fill:none;stroke-width:2}@media (prefers-color-scheme: dark){text{fill:#efefef}.muted{fill:#9c9c9c}.bg{fill:#191919}.grid{stroke:#303030}.axis,.ref{stroke:#474747}.s0{stroke:#338ced;fill:#338ced}.s1{stroke:#e76624;fill:#e76624}.line{fill:none}}</style>
+<rect class="bg" width="600" height="414" rx="8"/>
+<text x="20" y="26" font-size="15" font-weight="600">Share flagged per claim type, test split</text>
+<rect class="s1" x="20" y="40" width="12" height="12" rx="2"/>
+<text class="muted" x="38" y="50" font-size="12">supported claims: false flags, lower is better</text>
+<rect class="s0" x="300" y="40" width="12" height="12" rx="2"/>
+<text class="muted" x="318" y="50" font-size="12">corrupted claims: recall, higher is better</text>
+<line class="grid" x1="168.0" y1="64" x2="168.0" y2="380"/>
+<text class="muted" x="168.0" y="398" font-size="11" text-anchor="middle">0%</text>
+<line class="grid" x1="250.5" y1="64" x2="250.5" y2="380"/>
+<text class="muted" x="250.5" y="398" font-size="11" text-anchor="middle">25%</text>
+<line class="grid" x1="333.0" y1="64" x2="333.0" y2="380"/>
+<text class="muted" x="333.0" y="398" font-size="11" text-anchor="middle">50%</text>
+<line class="grid" x1="415.5" y1="64" x2="415.5" y2="380"/>
+<text class="muted" x="415.5" y="398" font-size="11" text-anchor="middle">75%</text>
+<line class="grid" x1="498.0" y1="64" x2="498.0" y2="380"/>
+<text class="muted" x="498.0" y="398" font-size="11" text-anchor="middle">100%</text>
+<text x="158" y="85" font-size="12" text-anchor="end">real sentence <tspan class="muted" font-size="11">n=350</tspan></text>
+<path class="s1" d="M168,74 h-0.2 q4,0 4,4 v12 q0,4 -4,4 h--0.2 z"/>
+<text x="177.8" y="85" font-size="12">1%</text>
+<text x="158" y="115" font-size="12" text-anchor="end">paraphrase <tspan class="muted" font-size="11">n=166</tspan></text>
+<path class="s1" d="M168,104 h45.7 q4,0 4,4 v12 q0,4 -4,4 h-45.7 z"/>
+<text x="223.7" y="115" font-size="12">15%</text>
+<text x="158" y="164" font-size="12" text-anchor="end">number change <tspan class="muted" font-size="11">n=117</tspan></text>
+<path class="s0" d="M168,153 h309.1 q4,0 4,4 v12 q0,4 -4,4 h-309.1 z"/>
+<text x="487.1" y="164" font-size="12">95%</text>
+<text x="158" y="194" font-size="12" text-anchor="end">scale swap <tspan class="muted" font-size="11">n=105</tspan></text>
+<path class="s0" d="M168,183 h326.0 q4,0 4,4 v12 q0,4 -4,4 h-326.0 z"/>
+<text x="504.0" y="194" font-size="12">100%</text>
+<text x="158" y="224" font-size="12" text-anchor="end">period swap <tspan class="muted" font-size="11">n=114</tspan></text>
+<path class="s0" d="M168,213 h250.7 q4,0 4,4 v12 q0,4 -4,4 h-250.7 z"/>
+<text x="428.7" y="224" font-size="12">77%</text>
+<text x="158" y="254" font-size="12" text-anchor="end">entity swap <tspan class="muted" font-size="11">n=115</tspan></text>
+<path class="s0" d="M168,243 h228.4 q4,0 4,4 v12 q0,4 -4,4 h-228.4 z"/>
+<text x="406.4" y="254" font-size="12">70%</text>
+<text x="158" y="284" font-size="12" text-anchor="end">direction flip <tspan class="muted" font-size="11">n=17</tspan></text>
+<path class="s0" d="M168,273 h287.2 q4,0 4,4 v12 q0,4 -4,4 h-287.2 z"/>
+<text x="465.2" y="284" font-size="12">88%</text>
+<text x="158" y="314" font-size="12" text-anchor="end">fabrication <tspan class="muted" font-size="11">n=117</tspan></text>
+<path class="s0" d="M168,303 h326.0 q4,0 4,4 v12 q0,4 -4,4 h-326.0 z"/>
+<text x="504.0" y="314" font-size="12">100%</text>
+<text x="158" y="344" font-size="12" text-anchor="end">wrong citation <tspan class="muted" font-size="11">n=115</tspan></text>
+<path class="s0" d="M168,333 h323.1 q4,0 4,4 v12 q0,4 -4,4 h-323.1 z"/>
+<text x="501.1" y="344" font-size="12">99%</text>
+<line class="axis" x1="168" y1="64" x2="168" y2="380"/>
+</svg>

@@ -345,7 +345,8 @@ def real_world_line(rw: dict[str, Any]) -> str:
         flags += f" ({real_world_false_flags(rw['deberta']):.0%} with DeBERTa NLI)"
     if not rw.get("hallucinated", m["tp"] + m["fn"]):
         return f"{n} claims, none labelled hallucinated: {flags}{where}"
-    return f"F1 {_f(m['f1'])} on {n} claims ({rw['hallucinated']} hallucinated); {flags}{where}"
+    caught = f"caught {m['tp']} of {rw['hallucinated']} hallucinated claims"
+    return f"{n} claims: {caught}; {flags}{where}"
 
 
 def render_weak_spots(report: dict[str, Any]) -> str:
@@ -369,9 +370,14 @@ def render_weak_spots(report: dict[str, Any]) -> str:
                          f"{rw['metrics']['fp'] + rw['metrics']['tn']} claims hand-labelled "
                          "supported were flagged. Real answers paraphrase, round and add "
                          "framing sentences that the synthetic benchmark lacks.")  # fmt: skip
-        if not rw.get("hallucinated"):
+        h = rw.get("hallucinated", 0)
+        if not h:
             lines.append("- **Real LLM answers**: no claim was labelled hallucinated, so recall "
                          "on real hallucinations is unmeasured.")  # fmt: skip
+        elif rw["metrics"]["recall"] < WEAK_RECALL or h < 30:
+            small = f" (only {h} hallucinated claims, so this is rough)" if h < 30 else ""
+            lines.append(f"- **Real LLM answers**: {rw['metrics']['recall']:.0%} of real "
+                         f"hallucinations caught{small}.")  # fmt: skip
     for name, m in report["ablations"].items():
         if "skipped" in m:
             lines.append(f"- **{name}**: {m['skipped']}.")
@@ -508,10 +514,25 @@ def render_markdown(report: dict[str, Any], charts: dict[str, str]) -> str:
                 if r
             ),
         ]
+        if len(rw.get("by_llm", {})) > 1:
+            out += ["", "By answering model (default detector):", "",
+                    "| LLM | Claims | Hallucinated | Caught | Correct claims flagged |",
+                    "|---|---|---|---|---|"]  # fmt: skip
+            for llm, d in rw["by_llm"].items():
+                caught = f"{d['caught']} of {d['hallucinated']}" if d["hallucinated"] else "-"
+                flagged = f"{d['false_flags']} of {d['supported']}"
+                if d["supported"]:
+                    flagged += f" ({d['false_flags'] / d['supported']:.0%})"
+                out.append(f"| {llm} | {d['n']} | {d['hallucinated']} | {caught} | {flagged} |")
         if rw.get("hallucinated"):
-            out += ["", "| Detector | n | P | R | F1 | AUROC | AUPRC | Note |",
-                    "|---|---|---|---|---|---|---|---|",
-                    _metric_row("default detector", rw["metrics"])]  # fmt: skip
+            out += ["", f"With only {rw['hallucinated']} hallucinated claims these are rough; "
+                    f"correct claims outnumber them {rw['n'] / rw['hallucinated'] - 1:.0f} "
+                    "to 1, which keeps precision low.", "",
+                    "| Detector | Precision | Recall | F1 | AUROC | AUPRC | Note |",
+                    "|---|---|---|---|---|---|---|",
+                    _metric_row("default detector", rw["metrics"]),
+                    *([_metric_row("default, DeBERTa NLI", rw["deberta"]["metrics"])]
+                      if "deberta" in rw else [])]  # fmt: skip
     out += ["", "## Checker speed", "",
             f"{report['speed']['ms_per_claim']:.1f} ms per claim on CPU over the benchmark "
             "(default detector, lexical NLI).", ""]  # fmt: skip
@@ -581,6 +602,21 @@ def update_summary(report: dict[str, Any], report_name: str, paths: Sequence[Pat
 
 
 # --------------------------------------------------------------------------------------------
+
+
+def by_llm(
+    labelled: Sequence[dict[str, Any]], ys: Sequence[int], preds: Sequence[int]
+) -> dict[str, dict[str, int]]:
+    """Per answering model: claims, hallucinated labels, how many of those were flagged,
+    and how many correct claims were flagged by mistake."""
+    out: dict[str, dict[str, int]] = {}
+    for x, y, p in zip(labelled, ys, preds, strict=True):
+        d = out.setdefault(x["llm"], {"n": 0, "hallucinated": 0, "caught": 0,
+                                      "supported": 0, "false_flags": 0})  # fmt: skip
+        d["n"] += 1
+        d["hallucinated" if y else "supported"] += 1
+        d["caught" if y else "false_flags"] += p
+    return dict(sorted(out.items()))
 
 
 def on_supported(results: Sequence[ClaimResult], ys: Sequence[int]) -> dict[str, int]:
@@ -701,7 +737,8 @@ def evaluate(
                   "llms": sorted({x["llm"] for x in labelled}),
                   "questions": len({x["question_id"] for x in labelled}),
                   "verdicts": {v.value: sum(r.verdict == v for r in results) for v in Verdict},
-                  "verdicts_on_supported": on_supported(results, ys)}  # fmt: skip
+                  "verdicts_on_supported": on_supported(results, ys),
+                  "by_llm": by_llm(labelled, ys, preds)}  # fmt: skip
             # The same claims with the neural NLI, when the ml extra is installed.
             if deberta:
                 dk = Checker(settings, nli=DebertaNLI(settings.nli_model), signals=FULL)
