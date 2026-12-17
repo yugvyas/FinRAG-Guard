@@ -57,6 +57,7 @@ finrag check "answer [1]." [--question Q | --context ctx.json | --from-json ask.
 python eval/build_benchmark.py        # → eval/benchmark.jsonl (seeded; same index → same file)
 python eval/run_eval.py [--update-readme] [--backends offline,ollama] [--judge]   # checker report
 python eval/collect_real_claims.py --provider ollama   # unlabelled real claims to hand-label
+python eval/label_real_claims.py      # label them in the terminal → eval/real_world.jsonl (resumable)
 SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers × 2 years → data/raw
 ```
 
@@ -140,7 +141,10 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers �
   the report and README is generated from thresholds (`WEAK_RECALL`, `WEAK_FALSE_FLAGS`);
   the reason text per claim type is in `WHY`, so keep it true when the checker changes.
 - Real-world set: `collect_real_claims.py` appends to `eval/real_world_unlabelled.jsonl`
-  (git-ignored); labelled lines go in `eval/real_world.jsonl`, reported when present.
+  (git-ignored); `label_real_claims.py` shows each claim with its cited sources (never the
+  checker's verdict) and appends labels to `eval/real_world.jsonl`, reported when present.
+  The local model is `qwen3:8b` (pass `--model`; the config default `llama3.1:8b` isn't
+  pulled); it reasons before answering, so run it with `FINRAG_LLM_MAX_TOKENS=4000`.
 
 ## Service notes
 

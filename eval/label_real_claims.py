@@ -1,0 +1,149 @@
+"""Hand-label the real LLM claims from collect_real_claims.py, one at a time, in the terminal.
+
+Shows each claim with the text of the sources it cites (the checker's verdict is never shown,
+so the labels stay independent of it) and appends your label to eval/real_world.jsonl after
+every claim, so you can stop with q and pick up where you left off.
+
+    python eval/label_real_claims.py            # label what is left
+    python eval/label_real_claims.py --status   # counts only
+
+Labels (the same two the synthetic benchmark uses):
+    s  supported     every fact in the claim is stated by its cited source(s), or follows from
+                     them by simple arithmetic (a sum, a difference, a percentage change)
+    h  hallucinated  any fact is wrong, missing from the sources, from a different period or
+                     company, or only found in a source the claim does not cite
+    x  not a claim   no factual content to check ("The filing does not say."): kept out of
+                     the metrics
+Other keys: a  show every retrieved source, not only the cited ones;  n  add a note;
+            k  skip for now;  q  save and quit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+
+from finrag.ingest.loader import read_chunks_jsonl
+from finrag.schemas import Chunk
+
+ROOT = Path(__file__).resolve().parent.parent
+UNLABELLED = ROOT / "eval" / "real_world_unlabelled.jsonl"
+LABELLED = ROOT / "eval" / "real_world.jsonl"
+CHUNKS = ROOT / "artifacts" / "index" / "chunks.jsonl"
+LABELS = {"s": "supported", "h": "hallucinated", "x": "n/a"}
+
+# A figure as printed: "97,690", "$97.69", "6.13", "(5,349)". Years come out too, which is fine
+# here: they are only highlighted to help the eye, never compared.
+_FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_BOLD, _HIT, _DIM, _OFF = "\033[1m", "\033[1;30;43m", "\033[2m", "\033[0m"
+
+
+def key(row: Mapping[str, object]) -> tuple[str, str, str]:
+    """One claim of one answer: the same claim text from another model is labelled apart."""
+    return (str(row["llm"]), str(row["question_id"]), str(row["claim"]))
+
+
+def read_jsonl(path: Path) -> list[dict[str, object]]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def remaining(
+    unlabelled: Iterable[dict[str, object]], labelled: Iterable[dict[str, object]]
+) -> list[dict[str, object]]:
+    """Unlabelled rows not yet in the labelled file, in order, without duplicates."""
+    done = {key(r) for r in labelled}
+    out: list[dict[str, object]] = []
+    for row in unlabelled:
+        if key(row) not in done:
+            done.add(key(row))
+            out.append(row)
+    return out
+
+
+def highlight(text: str, claim: str, color: bool = True) -> str:
+    """The source text with every figure that also appears in the claim highlighted."""
+    wanted = {m.group(0) for m in _FIGURE.finditer(claim)}
+    if not color or not wanted:
+        return text
+    return _FIGURE.sub(
+        lambda m: f"{_HIT}{m.group(0)}{_OFF}" if m.group(0) in wanted else m.group(0), text
+    )
+
+
+def source_block(n: int, chunk: Chunk, claim: str, color: bool = True) -> str:
+    head = f"[{n}] {chunk.ticker} FY{chunk.fiscal_year} Item {chunk.section}"
+    if chunk.is_table:
+        head += " (table" + (f", {chunk.caption}" if chunk.caption else "") + ")"
+    body = highlight(chunk.text, claim, color)
+    return f"{_BOLD if color else ''}{head}{_OFF if color else ''}\n{body}"
+
+
+def show(
+    row: Mapping[str, object], chunks: Mapping[str, Chunk], *, every: bool, color: bool
+) -> str:
+    ids = [str(c) for c in row["context_chunk_ids"]]  # type: ignore[union-attr]
+    cited = [int(n) for n in row["cited_sources"]]  # type: ignore[union-attr]
+    picked = range(1, len(ids) + 1) if every or not cited else cited
+    parts = [
+        f"{_DIM if color else ''}Q: {row['question']}{_OFF if color else ''}",
+        f"{_BOLD if color else ''}CLAIM: {row['claim']}{_OFF if color else ''}",
+        "cites: " + (", ".join(f"[{n}]" for n in cited) or "nothing"),
+        "",
+    ]
+    for n in picked:
+        if 1 <= n <= len(ids) and ids[n - 1] in chunks:
+            parts.append(source_block(n, chunks[ids[n - 1]], str(row["claim"]), color))
+        else:
+            parts.append(f"[{n}] (no such source in this answer's context)")
+        parts.append("")
+    return "\n".join(parts)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--status", action="store_true", help="print counts and exit")
+    parser.add_argument("--no-color", action="store_true")
+    args = parser.parse_args(argv)
+    labelled = read_jsonl(LABELLED)
+    todo = remaining(read_jsonl(UNLABELLED), labelled)
+    counts = {v: sum(r.get("label") == v for r in labelled) for v in LABELS.values()}
+    print(f"labelled {len(labelled)} ({counts}), left {len(todo)}")
+    if args.status or not todo:
+        return 0
+    chunks = {c.id: c for c in read_chunks_jsonl(CHUNKS)}
+    color = not args.no_color and sys.stdout.isatty()
+    with LABELLED.open("a", encoding="utf-8") as out:
+        for i, row in enumerate(todo, 1):
+            every, note = False, str(row.get("note") or "")
+            while True:
+                print("\n" + "=" * 96 + f"\n{i}/{len(todo)}")
+                print(show(row, chunks, every=every, color=color))
+                choice = input("[s]upported [h]allucinated [x] not a claim | [a]ll sources "
+                               "[n]ote [k]skip [q]uit > ").strip().lower()  # fmt: skip
+                if choice == "a":
+                    every = True
+                elif choice == "n":
+                    note = input("note: ").strip()
+                elif choice in LABELS:
+                    out.write(json.dumps({**row, "label": LABELS[choice], "note": note}) + "\n")
+                    out.flush()
+                    break
+                elif choice == "k":
+                    break
+                elif choice == "q":
+                    print(f"saved to {LABELLED}")
+                    return 0
+    print(f"all done: {LABELLED}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
