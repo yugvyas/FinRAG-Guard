@@ -478,20 +478,25 @@ def _check_one(
                 f"{_describe(directed[0][1], directed[0][0])}"
             )
         return
-    if matches:
-        best = max(matches, key=lambda x: x[2])
-        check(NumericStatus.MISMATCH, best)
-        report.period_mismatch = True
-        report.reasons.append(
-            f"period: {q.text} is the {best[1].year} figure, not {q.year}: "
-            f"{_describe(best[1], best[0])}"
-        )
-        return
     rivals = [
         (s, e, o)
         for s, e, o in related
         if q.context and o >= _RIVAL_OVERLAP and _rival_kind(q, e) and _same_period(q, e)
     ]
+    # A period swap copies another year's figure as printed (within its rounding). A value only
+    # within ``rel_tol`` of another year's is a wrong number when its own year has a figure:
+    # 95,231 for 2022 next to 95,341 (2024) and 78,453 (2022) is a number change, not a swap.
+    exact = [x for x in matches if close(q, x[1], 0.0)]
+    if exact or (matches and not rivals):
+        best = max(exact or matches, key=lambda x: x[2])
+        check(NumericStatus.MISMATCH, best)
+        report.period_mismatch = True
+        if exact:
+            said = f"is the {best[1].year} figure, not {q.year}"
+        else:
+            said = f"is close to the {best[1].year} figure ({_fmt(best[1].raw)}), not {q.year}'s"
+        report.reasons.append(f"period: {q.text} {said}: {_describe(best[1], best[0])}")
+        return
     if rivals:
         best = max(rivals, key=lambda x: (x[2], x[1].year == q.year))
         check(NumericStatus.MISMATCH, best)

@@ -222,6 +222,33 @@ def test_period_swap() -> None:
     assert report.checks[0].status == NumericStatus.MISMATCH
 
 
+REVENUE_TABLE = ctx("Total revenues: 95,341 (2024); 94,133 (2023); 78,453 (2022)", scale=1e6)
+
+
+def test_near_another_years_figure_is_a_number_mismatch_not_a_period_swap() -> None:
+    # 95,231 is within the 2% tolerance of 2024's 95,341 but is not that figure as printed;
+    # 2022 has its own figure, so the reason is the number, not the period.
+    report = verify("Total revenues: 95,231 (2022).", REVENUE_TABLE)
+    assert report.checks[0].status == NumericStatus.MISMATCH
+    assert not report.period_mismatch
+    assert report.reasons[0].startswith("number: the claim says 95,231, the evidence 78,453")
+
+
+def test_near_another_years_figure_with_no_own_figure_says_close() -> None:
+    # 2025 has no figure in the table, so the nearest explanation is still the period.
+    report = verify("Total revenues: 95,231 (2025).", REVENUE_TABLE)
+    assert report.period_mismatch
+    assert report.reasons[0].startswith(
+        "period: 95,231 is close to the 2024 figure (95,341), not 2025's"
+    )
+
+
+def test_period_swap_in_a_table_copies_the_other_years_figure() -> None:
+    report = verify("Total revenues: 95,341 (2022).", REVENUE_TABLE)
+    assert report.period_mismatch
+    assert report.reasons[0].startswith("period: 95,341 is the 2024 figure, not 2022")
+
+
 def test_direction_flip() -> None:
     report = verify("Fuel expense increased to $455 million from $512 million.", FUEL)
     assert report.direction_mismatch
