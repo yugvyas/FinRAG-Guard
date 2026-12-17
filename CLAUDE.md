@@ -153,6 +153,10 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
   names; it rebuilds the whole index (seconds) off the event loop, one ingest at a time.
 - Request/response models live in `finrag/schemas.py`. The UI's HTML comes from
   `finrag/render.py` (pure, tested); verdicts carry a mark as well as a colour.
+- UI look ("The Filing Form", see DESIGN.md): theme in `.streamlit/config.toml` (copied into the
+  image), stylesheet in `finrag/app.css`. `st.html` strips inline `<svg>` and drops a `<style>`
+  containing `<`, so marks are CSS masks with URL-encoded data URIs. Streamlit caches imported
+  modules: restart the UI after editing `render.py` or `app.css`.
 - `finrag/hallucination/perturb.py` holds the text corruptions shared by the benchmark and the
   UI's "Inject a hallucination" button. Changing them changes `eval/benchmark.jsonl`: rebuild it
   and check the diff.

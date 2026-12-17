@@ -38,6 +38,7 @@ ENV PATH=/opt/venv/bin:$PATH \
 WORKDIR /app
 COPY data/sample ./data/sample
 COPY app ./app
+COPY .streamlit ./.streamlit
 RUN mkdir -p artifacts && chown -R finrag:finrag /app
 USER finrag
 EXPOSE 8000 8501

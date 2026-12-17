@@ -20,10 +20,12 @@ from finrag.hallucination.perturb import (
 )
 from finrag.render import (
     bare_number,
+    evidence_as_claimed,
     format_value,
     highlight_answer,
     highlight_numbers,
     numeric_rows,
+    printed_forms,
     sentence_verdicts,
 )
 from finrag.schemas import ClaimResult, Verdict
@@ -56,8 +58,8 @@ def test_worst_verdict_per_sentence() -> None:
 
 def test_highlight_answer_marks_each_checked_sentence() -> None:
     html = highlight_answer(ANSWER, [_claim(0, Verdict.CONTRADICTED, 0.87)])
-    assert 'title="contradicted, risk 0.87"' in html and "✗" in html
-    assert html.count("<span") == 1  # unchecked sentences stay plain
+    assert 'title="contradicted, risk 0.87"' in html and "m-contradicted" in html
+    assert html.count('class="fg-said"') == 1  # unchecked sentences stay plain
     assert "Bluefin operates container ships." in html
     assert highlight_answer("<script>x</script> is $5 [1].", []).startswith("&lt;script&gt;")
 
@@ -67,6 +69,8 @@ def test_highlight_numbers_matches_whole_numbers_only() -> None:
     assert html.count("<mark") == 2
     assert ">455<" in html and ">1245<" in html and "4,550" in html
     assert highlight_numbers("a < b", []) == "a &lt; b"
+    conflict = highlight_numbers("RSUs: 24 million; 16 days", ["16"], conflicts=["24"])
+    assert '<mark class="fg-conflict">24</mark>' in conflict and "<mark>16</mark>" in conflict
 
 
 def test_numbers_and_values_for_display() -> None:
@@ -74,6 +78,8 @@ def test_numbers_and_values_for_display() -> None:
     assert format_value(4.55e8, "currency") == "455 million"
     assert format_value(41.2, "percent") == "41.2%"
     assert format_value(7.46, "per_share") == "7.46" and format_value(None, "count") == ""
+    assert printed_forms(7.8453e10)[:3] == ["78,453,000,000", "78,453,000", "78,453"]
+    assert printed_forms(7.46) == ["7.46"] and printed_forms(2.4e7)[-1] == "24"
 
 
 def test_numeric_rows_from_a_real_check() -> None:
@@ -92,7 +98,27 @@ def test_numeric_rows_from_a_real_check() -> None:
     )
     rows = numeric_rows(result.numeric)
     assert rows[0]["claim value"] == "$512 million" and rows[0]["status"] == "mismatch"
-    assert rows[0]["evidence value"] == "455 million"
+    assert rows[0]["evidence value"] == "$455 million"
+
+
+def test_evidence_printed_like_the_claim() -> None:
+    from finrag.schemas import NumericCheck, NumericStatus
+
+    row = NumericCheck(claim_text="85,440", kind="count", value=8.544e10,
+                       status=NumericStatus("mismatch"), evidence_value=7.1462e10)  # fmt: skip
+    assert evidence_as_claimed(row) == "71,462"
+    eps = NumericCheck(claim_text="$8.12", kind="per_share", value=8.12,
+                       status=NumericStatus("mismatch"), evidence_value=7.46)  # fmt: skip
+    assert evidence_as_claimed(eps) == "$7.46"
+    unscaled = NumericCheck(claim_text="78,890", kind="count", value=78890.0,
+                            status=NumericStatus("mismatch"), evidence_value=7.8453e10)  # fmt: skip
+    assert evidence_as_claimed(unscaled) == "78,453"
+    swapped = NumericCheck(claim_text="$97.69 million", kind="currency", value=9.769e7,
+                           status=NumericStatus("mismatch"), evidence_value=9.769e10)  # fmt: skip
+    assert evidence_as_claimed(swapped) == "$97.69 billion"
+    none = NumericCheck(claim_text="12%", kind="percent", value=12.0,
+                        status=NumericStatus("absent"))  # fmt: skip
+    assert evidence_as_claimed(none) == ""
 
 
 # --- injecting a hallucination ---------------------------------------------------------------
@@ -159,6 +185,6 @@ def test_streamlit_page_renders_without_the_api(monkeypatch: pytest.MonkeyPatch)
     finally:
         get_settings.cache_clear()
     assert not at.exception
-    assert at.title[0].value == "FinRAG-Guard"
+    assert any("<h1>FinRAG-Guard</h1>" in h.proto.body for h in at.get("html"))
     assert any("Can't reach the API" in e.value for e in at.error)
     assert [t.label for t in at.tabs] == ["Ask", "Sources", "Check my own answer"]

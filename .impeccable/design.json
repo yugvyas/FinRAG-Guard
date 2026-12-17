@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "title": "Design System: FinRAG-Guard",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Cobalt Dropout Ink",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-deep": {
+        "role": "primary",
+        "displayName": "Deep Ink",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-rule": {
+        "role": "primary",
+        "displayName": "Ink Rule",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-light": {
+        "role": "primary",
+        "displayName": "Light Ink",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-select": {
+        "role": "primary",
+        "displayName": "Ink Select",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-tint": {
+        "role": "primary",
+        "displayName": "Ink Tint",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "ink-wash": {
+        "role": "primary",
+        "displayName": "Ink Wash",
+        "tonalRamp": [
+          "#142663",
+          "#1B348F",
+          "#2340A8",
+          "#5C73C4",
+          "#A9BBF2",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA"
+        ]
+      },
+      "entry": {
+        "role": "secondary",
+        "displayName": "Entry Black",
+        "tonalRamp": [
+          "#000000",
+          "#15171C",
+          "#2E3240",
+          "#4A5168",
+          "#6B7189",
+          "#9AA0B4",
+          "#CDD1DC",
+          "#EEF0F4"
+        ]
+      },
+      "entry-pressed": {
+        "role": "secondary",
+        "displayName": "Pressed Entry",
+        "tonalRamp": [
+          "#000000",
+          "#15171C",
+          "#2E3240",
+          "#4A5168",
+          "#6B7189",
+          "#9AA0B4",
+          "#CDD1DC",
+          "#EEF0F4"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "tonalRamp": [
+          "#15171C",
+          "#2B3040",
+          "#4A5168",
+          "#6B7189",
+          "#8C92A8",
+          "#B3B8C8",
+          "#D9DCE5",
+          "#F1F2F6"
+        ]
+      },
+      "stock": {
+        "role": "neutral",
+        "displayName": "Cool White Stock",
+        "tonalRamp": [
+          "#15171C",
+          "#4A5168",
+          "#8C92A8",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA",
+          "#FBFCFE",
+          "#FFFFFF"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "tonalRamp": [
+          "#15171C",
+          "#4A5168",
+          "#8C92A8",
+          "#C9D2EE",
+          "#D9E0F5",
+          "#EEF1FA",
+          "#FBFCFE",
+          "#FFFFFF"
+        ]
+      },
+      "supported": {
+        "role": "tertiary",
+        "displayName": "Supported Green",
+        "tonalRamp": [
+          "#0B3A20",
+          "#125430",
+          "#1E7A46",
+          "#3B9563",
+          "#6DB38A",
+          "#A3D2B4",
+          "#CDE8D7",
+          "#E3F2E9"
+        ]
+      },
+      "contradicted": {
+        "role": "tertiary",
+        "displayName": "Contradicted Red",
+        "tonalRamp": [
+          "#4A0E06",
+          "#8E1F10",
+          "#C2321F",
+          "#D85B49",
+          "#E68877",
+          "#F0B3A8",
+          "#FBD5CE",
+          "#FBE6E2"
+        ]
+      },
+      "unverifiable": {
+        "role": "tertiary",
+        "displayName": "Unverifiable Amber",
+        "tonalRamp": [
+          "#3F2A00",
+          "#6B4700",
+          "#A86F00",
+          "#C48A1F",
+          "#D9A852",
+          "#E9C98C",
+          "#F4E0B8",
+          "#FBF0D9"
+        ]
+      },
+      "conflict-wash": {
+        "role": "tertiary",
+        "displayName": "Conflict Wash",
+        "tonalRamp": [
+          "#4A0E06",
+          "#8E1F10",
+          "#C2321F",
+          "#D85B49",
+          "#E68877",
+          "#F0B3A8",
+          "#FBD5CE",
+          "#FBE6E2"
+        ]
+      },
+      "conflict-text": {
+        "role": "tertiary",
+        "displayName": "Conflict Text",
+        "tonalRamp": [
+          "#4A0E06",
+          "#8E1F10",
+          "#C2321F",
+          "#D85B49",
+          "#E68877",
+          "#F0B3A8",
+          "#FBD5CE",
+          "#FBE6E2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The four summary band values only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The FinRAG-Guard name plate in the sidebar."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sub-section heads inside a tab."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Claim text on form lines; the full answer at 1.75 line height, 75ch."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The one muted sentence above the tabs, max 70ch."
+      },
+      "detail": {
+        "displayName": "Detail",
+        "purpose": "Reasons, evidence and numbers table in an opened line."
+      },
+      "tab": {
+        "displayName": "Tab",
+        "purpose": "Tab names."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase field, column, value and detail-section labels; never an eyebrow."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "chevron-open",
+        "value": "transform .18s cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Line and full-answer chevron rotates 90deg when a <details> opens."
+      },
+      {
+        "name": "catch-strike",
+        "value": "fg-strike .55s cubic-bezier(.16,1,.3,1)",
+        "purpose": "The struck original's 1.5px line draws across (the catch, once)."
+      },
+      {
+        "name": "catch-fill",
+        "value": "fg-fill .25s .5s ease-out",
+        "purpose": "The contradicted verdict box fills from white."
+      },
+      {
+        "name": "catch-mark",
+        "value": "fg-mark-in .3s .62s cubic-bezier(.16,1,.3,1)",
+        "purpose": "The drawn cross scales in from .4 inside the filled box."
+      },
+      {
+        "name": "catch-run",
+        "value": "fg-run .7s .7s cubic-bezier(.16,1,.3,1)",
+        "purpose": "The risk bar runs out from the left to the exact score."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion: reduce) { animation: none; transition: none }",
+        "purpose": "Turns off all four catch animations and the chevron transition."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "760px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action colour: Ask, Inject a hallucination, Check answer.",
+      "html": "<button class=\"ds-btn-primary\">Inject a hallucination</button>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-btn-primary{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--entry);color:#fff;border:1px solid var(--entry);border-radius:2px;font-weight:700;font-size:15px;min-height:44px;padding:0 22px;cursor:pointer}.ds-btn-primary:hover{background:#2E3240;border-color:#2E3240}.ds-btn-primary:active{background:#000}.ds-btn-primary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined entry-black button: Back to the original.",
+      "html": "<button class=\"ds-btn-secondary\">Back to the original</button>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-btn-secondary{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:transparent;color:var(--entry);border:1.5px solid var(--entry);border-radius:2px;font-weight:700;font-size:15px;min-height:40px;padding:0 18px;cursor:pointer}.ds-btn-secondary:hover{background:var(--wash)}.ds-btn-secondary:active{background:var(--tint)}.ds-btn-secondary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Question Field",
+      "kind": "input",
+      "refersTo": "form-line",
+      "description": "Streamlit text input as themed: 2px radius, ink-select border, 16px text.",
+      "html": "<label class=\"ds-field\"><span>Question</span><input value=\"What was Tesla's total revenue in 2024?\"></label>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-field{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;gap:6px;color:var(--entry);font-size:14px}.ds-field input{font:inherit;font-size:16px;padding:9px 12px;border:1px solid #C9D2EE;border-radius:2px;background:#fff;color:var(--entry);caret-color:var(--ink)}.ds-field input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Ask / Sources / Check my own answer over a 1.5px ink rule; selected tab underlined 3px in ink.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Ask</button><button role=\"tab\">Sources</button><button role=\"tab\">Check my own answer</button></div>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-tabs{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;gap:28px;border-bottom:1.5px solid var(--ink)}.ds-tabs button{font:inherit;font-size:15px;font-weight:600;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1.5px;padding:0 0 9px;color:var(--muted);cursor:pointer}.ds-tabs button:hover{color:var(--entry)}.ds-tabs button[aria-selected=true]{color:var(--entry);border-bottom-color:var(--ink)}.ds-tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Sidebar Field",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Solid ink sidebar with white tracked-caps labels and outlined number boxes.",
+      "html": "<div class=\"ds-side\"><div class=\"ds-side-field\"><b>1</b>LLM provider</div><div class=\"ds-side-field\"><b>2</b>Model</div></div>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-side{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--ink);color:#fff;padding:14px 16px;width:240px}.ds-side-field{border-top:1px solid rgba(255,255,255,.28);padding:10px 0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.ds-side-field b{display:inline-block;width:17px;height:17px;margin-right:8px;border:1.5px solid #fff;text-align:center;line-height:14px;font-size:10px;letter-spacing:0;box-sizing:border-box}"
+    },
+    {
+      "name": "Summary Band",
+      "kind": "card",
+      "refersTo": "summary-band",
+      "description": "Solid ink strip of four values: faithfulness, max risk, flagged, time.",
+      "html": "<div class=\"ds-band\"><div><span>Faithfulness</span><strong>67%</strong></div><div><span>Max risk</span><strong>0.82</strong></div><div><span>Flagged</span><strong>Yes</strong></div><div><span>Time</span><strong>8 ms</strong></div></div>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-band{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:repeat(4,1fr);background:var(--ink);color:#fff}.ds-band div{padding:12px 18px 14px;border-right:1px solid rgba(255,255,255,.28)}.ds-band div:last-child{border-right:0}.ds-band span{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.85}.ds-band strong{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.15}"
+    },
+    {
+      "name": "Form Line",
+      "kind": "custom",
+      "refersTo": "form-line",
+      "description": "A claim as a numbered line: three fixed verdict boxes (only the verdict filled, with a drawn mark) and a risk bar ruled in tenths.",
+      "html": "<div class=\"ds-line\"><span class=\"ds-n\"><i class=\"ds-chev\"></i>1</span><span>Total revenues from sales and services: 100,941 (2024).</span><span class=\"ds-cell\"><span class=\"ds-box\"></span></span><span class=\"ds-cell\"><span class=\"ds-box on\"><i class=\"ds-mark\"></i></span></span><span class=\"ds-cell\"><span class=\"ds-box\"></span></span><span class=\"ds-risk\">0.82<span class=\"ds-bar\"><i style=\"width:82%\"></i></span></span></div>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-line{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:52px minmax(0,1fr) 92px 104px 104px 150px;column-gap:8px;align-items:start;padding:13px 0;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--tint);font-size:15.5px;line-height:1.5;color:var(--entry);cursor:pointer}.ds-line:hover{background:var(--wash)}.ds-n{display:flex;align-items:center;gap:6px;font-weight:800;color:var(--ink);padding-left:4px}.ds-chev{display:inline-block;width:12px;height:12px;background:var(--ink);-webkit-mask:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6,3.5 10.5,8 6,12.5'/%3E%3C/svg%3E\") center/contain no-repeat;mask:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6,3.5 10.5,8 6,12.5'/%3E%3C/svg%3E\") center/contain no-repeat;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.ds-line:hover .ds-chev{transform:rotate(90deg)}.ds-cell{display:flex;justify-content:center}.ds-box{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid var(--ink);background:#fff;box-sizing:border-box}.ds-box.on{background:#C2321F;border-color:#C2321F}.ds-mark{width:14px;height:14px;background:#fff;-webkit-mask:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E\") center/contain no-repeat;mask:url(\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E\") center/contain no-repeat}.ds-risk{display:flex;flex-direction:column;gap:5px;font-weight:700;color:#C2321F;padding-right:6px}.ds-bar{position:relative;height:8px;background:var(--tint);background-image:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#fff calc(10% - 1px) 10%)}.ds-bar i{position:absolute;left:0;top:0;bottom:0;background:#C2321F}@media (prefers-reduced-motion:reduce){.ds-chev{transition:none}}"
+    },
+    {
+      "name": "Evidence Figures",
+      "kind": "custom",
+      "refersTo": "field-label",
+      "description": "Opened-line evidence: matched figures bold entry with an ink underline; the one conflicting figure filled.",
+      "html": "<div class=\"ds-detail\"><h4>Best evidence</h4><p><b class=\"ds-src\">[1]</b> Total revenues from sales and services: <mark class=\"ds-conflict\">95,341</mark> (2024); <mark>94,133</mark> (2023).</p></div>",
+      "css": ":host{--ink:#2340A8;--tint:#D9E0F5;--wash:#EEF1FA;--stock:#FBFCFE;--entry:#15171C;--muted:#4A5168}.ds-detail{font-family:'Public Sans',system-ui,sans-serif;font-variant-numeric:tabular-nums;background:var(--wash);padding:4px 12px 16px 64px;font-size:14px;line-height:1.55;color:#2B3040}.ds-detail h4{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin:12px 0 6px}.ds-src{color:var(--ink);font-weight:800;margin-right:12px}.ds-detail mark{background:none;color:var(--entry);font-weight:800;text-decoration:underline;text-decoration-color:var(--ink);text-decoration-thickness:2px;text-underline-offset:3px}.ds-detail mark.ds-conflict{background:#FBD5CE;color:#8E1F10;padding:0 3px;text-decoration:none}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Filing Form",
+    "overview": "Every claim is a numbered line on a form and the checker ticks its box. The page is a printed government-style form: one dropout ink, cobalt, on cool white stock, with near-black entries written into it. The ink owns whole regions (the solid sidebar and the solid summary band) and otherwise appears only as rules, box numbers, column heads and field labels. Nothing floats, glows or rounds off; structure comes from ruled lines, fixed columns and tabular figures.\n\nDensity is that of a working form, not a dashboard: one lead sentence, three tabs, a question field, a four-cell summary band, then the form lines table (line number, claim, three verdict box columns, a risk bar ruled in tenths). Detail lives only on the opened line. The answer is read as checked lines first; the prose answer sits collapsed underneath.\n\nThe system rejects the category default of a chat answer with coloured highlights and metric tiles. State colour is a scarce instrument reserved for the verdict, and there is exactly one action colour.",
+    "keyCharacteristics": [
+      "One cobalt dropout ink on cool white stock; the ink fills the sidebar and the summary band.",
+      "Every claim is a numbered form line with three fixed verdict box columns and a ruled risk bar.",
+      "Square form geometry; only Streamlit's own widgets carry a 2px radius.",
+      "Public Sans with tabular figures throughout; tracked caps 11px labels for fields and column heads.",
+      "State colours appear only where a verdict is being stated.",
+      "One authored motion: the catch, when an injected change is struck and flagged.",
+      "Code-led: no raster assets ship; marks are drawn with CSS-masked SVG."
+    ],
+    "rules": [
+      {
+        "name": "The Dropout Ink Rule",
+        "body": "Structure is printed in one ink and its own ramp only. A new surface takes cobalt for rules, numbers and labels, and tints only from the ink ramp; it never introduces a second structural hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reserved State Rule",
+        "body": "Green, red and amber state a verdict and nothing else. They never decorate, never mark a section and never tint a container. A matched figure is bold entry black with a 2px ink underline, not green.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Action Rule",
+        "body": "Pressable primary actions (Ask, Inject a hallucination, Check answer) are entry black with white text. The ink is never a button colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on the whole app. Every figure on the page aligns in columns.",
+        "section": "typography"
+      },
+      {
+        "name": "The Field Label Rule",
+        "body": "Tracked caps appear only as the label of a field, a column, a value or a detail section. They are never an eyebrow over a heading.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Flat Rule",
+        "body": "Nothing casts a shadow. A surface that needs to read as raised is filled with ink or washed with the ink wash instead.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build every new structure from the ink: 1.5px ink rules, ink numbers, 11px tracked caps ink labels.",
+      "**Do** show a verdict as a filled box in a fixed column with its drawn mark and a screen-reader label, never by colour alone.",
+      "**Do** make the risk bar's length the exact score, ruled in tenths.",
+      "**Do** keep detail on the opened line only; open contradicted lines by default.",
+      "**Do** draw marks as URL-encoded SVG data URIs applied through CSS masks, since Streamlit's `st.html` sanitizer strips inline `<svg>` and drops any `<style>` whose text contains `<`.",
+      "**Do** restart the UI server after editing `finrag/render.py` or `finrag/app.css`; imported modules are cached.",
+      "**Do** target Streamlit 1.68 tabs as `[data-testid=\"stTab\"]`.",
+      "**Do** keep `.streamlit/config.toml` colours in step with the `:root` tokens in `finrag/app.css` and the constants in `finrag/render.py`."
+    ],
+    "donts": [
+      "**Don't** use green, red or amber anywhere a verdict is not being stated.",
+      "**Don't** colour a button in the ink or a state colour; primary actions are entry black.",
+      "**Don't** add shadows, colour gradients or rounded cards; the form is flat and square. (Gradients used as drawing tools, the risk bar's tenth ticks and the strike line, are part of the form.)",
+      "**Don't** use a glyph or emoji where a drawn mark belongs.",
+      "**Don't** put tracked caps above a heading as an eyebrow; they label fields, columns and values only.",
+      "**Don't** add motion beyond the catch and the chevron, and never without the reduced-motion rule."
+    ]
+  }
+}

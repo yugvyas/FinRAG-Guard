@@ -1,0 +1,49 @@
+# FinRAG-Guard UI theme: "The Filing Form". One cobalt dropout ink on cool white stock; the ink
+# owns the sidebar. Component styling lives in finrag/app.css (loaded as APP_CSS by
+# finrag/render.py); keep the two in step.
+
+[server]
+enableStaticServing = true  # serves app/static (the self-hosted Public Sans)
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#2340A8"
+backgroundColor = "#FBFCFE"
+secondaryBackgroundColor = "#EEF1FA"
+textColor = "#15171C"
+borderColor = "#C9D2EE"
+linkColor = "#2340A8"
+redColor = "#C2321F"
+greenColor = "#1E7A46"
+orangeColor = "#A86F00"
+blueColor = "#2340A8"
+# Public Sans (the US federal design system's face) when online; the system sans offline.
+font = "Public Sans, system-ui, sans-serif"
+headingFontWeights = [800, 700, 700, 600, 600, 600]
+baseRadius = "2px"
+buttonRadius = "2px"
+showWidgetBorder = true
+showSidebarBorder = false
+
+[theme.sidebar]
+backgroundColor = "#2340A8"
+secondaryBackgroundColor = "#1B348F"
+textColor = "#FFFFFF"
+primaryColor = "#A9BBF2"
+borderColor = "#5C73C4"
+linkColor = "#FFFFFF"
+
+[client]
+toolbarMode = "minimal"
+
+# Public Sans (SIL OFL 1.1, licence beside the file), Latin subset, variable weight 400-800.
+# Self-hosted so the UI keeps its face offline.
+[[theme.fontFaces]]
+family = "Public Sans"
+url = "app/static/fonts/PublicSans-latin.woff2"
+weight = "400 800"
+style = "normal"
