@@ -15,7 +15,7 @@ Labels (the same two the synthetic benchmark uses):
     x  not a claim   no factual content to check ("The filing does not say."): kept out of
                      the metrics
 Other keys: a  show every retrieved source, not only the cited ones;  n  add a note;
-            k  skip for now;  q  save and quit.
+            u  undo the last label (shows that claim again);  k  skip for now;  q  quit.
 """
 
 from __future__ import annotations
@@ -64,6 +64,21 @@ def remaining(
             done.add(key(row))
             out.append(row)
     return out
+
+
+def append_label(path: Path, row: Mapping[str, object]) -> None:
+    """Add one labelled row and flush it, so a crash or Ctrl-C loses nothing."""
+    with path.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(dict(row)) + "\n")
+
+
+def drop_last_label(path: Path) -> dict[str, object] | None:
+    """Remove the file's last labelled row and return it unlabelled (its note kept)."""
+    rows = read_jsonl(path)
+    if not rows:
+        return None
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows[:-1]), encoding="utf-8")
+    return {**rows[-1], "label": None}
 
 
 def highlight(text: str, claim: str, color: bool = True) -> str:
@@ -120,27 +135,40 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     chunks = {c.id: c for c in read_chunks_jsonl(CHUNKS)}
     color = not args.no_color and sys.stdout.isatty()
-    with LABELLED.open("a", encoding="utf-8") as out:
-        for i, row in enumerate(todo, 1):
-            every, note = False, str(row.get("note") or "")
-            while True:
-                print("\n" + "=" * 96 + f"\n{i}/{len(todo)}")
-                print(show(row, chunks, every=every, color=color))
-                choice = input("[s]upported [h]allucinated [x] not a claim | [a]ll sources "
-                               "[n]ote [k]skip [q]uit > ").strip().lower()  # fmt: skip
-                if choice == "a":
-                    every = True
-                elif choice == "n":
-                    note = input("note: ").strip()
-                elif choice in LABELS:
-                    out.write(json.dumps({**row, "label": LABELS[choice], "note": note}) + "\n")
-                    out.flush()
-                    break
-                elif choice == "k":
-                    break
-                elif choice == "q":
-                    print(f"saved to {LABELLED}")
-                    return 0
+    # A queue rather than a for loop: undo puts the un-labelled claim back in front.
+    queue, done = list(todo), 0
+    while queue:
+        row = queue.pop(0)
+        every, note = False, str(row.get("note") or "")
+        while True:
+            print("\n" + "=" * 96 + f"\nlabelled {done} this session, {len(queue) + 1} left")
+            if note:
+                print(f"note: {note}")
+            print(show(row, chunks, every=every, color=color))
+            choice = input("[s]upported [h]allucinated [x] not a claim | [a]ll sources [n]ote "
+                           "[u]ndo last [k]skip [q]uit > ").strip().lower()  # fmt: skip
+            if choice == "a":
+                every = True
+            elif choice == "n":
+                note = input("note: ").strip()
+            elif choice in LABELS:
+                append_label(LABELLED, {**row, "label": LABELS[choice], "note": note})
+                done += 1
+                break
+            elif choice == "u":
+                last = drop_last_label(LABELLED)
+                if last is None:
+                    print("nothing to undo")
+                    continue
+                print(f"undid: {last['claim']}")
+                queue[:0] = [last, {**row, "note": note}]
+                done = max(done - 1, 0)
+                break
+            elif choice == "k":
+                break
+            elif choice == "q":
+                print(f"saved to {LABELLED}")
+                return 0
     print(f"all done: {LABELLED}")
     return 0
 

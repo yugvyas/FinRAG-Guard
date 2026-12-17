@@ -53,3 +53,15 @@ def test_show_lists_cited_sources_then_all_on_request() -> None:
     assert "text of c1" in everything and "text of c2" in everything
     assert "[3] (no such source" in tool.show(row("q1", "C [3].", cited=[3]), chunks, every=False,
                                               color=False)  # fmt: skip
+
+
+def test_undo_removes_the_last_label_and_keeps_its_note(tmp_path: Path) -> None:
+    path = tmp_path / "labels.jsonl"
+    assert tool.drop_last_label(path) is None
+    tool.append_label(path, {**row("q1", "A [1]."), "label": "supported", "note": ""})
+    tool.append_label(path, {**row("q1", "B [1]."), "label": "hallucinated", "note": "why"})
+    last = tool.drop_last_label(path)
+    assert last is not None and last["claim"] == "B [1]." and last["label"] is None
+    assert last["note"] == "why"
+    assert [r["claim"] for r in tool.read_jsonl(path)] == ["A [1]."]
+    assert tool.remaining([row("q1", "A [1]."), last], tool.read_jsonl(path)) == [last]
