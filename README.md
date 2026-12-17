@@ -9,6 +9,13 @@ Built around a numeric verifier for financial text (values, scales, fiscal years
 of change), plus NLI, citation and optional LLM-judge signals. Everything runs offline by
 default: no API keys, no model downloads.
 
+<p align="center">
+  <img src="docs/images/catch.gif" width="760"
+       alt="The checker catching an injected hallucination: Tesla's 2023 total revenue is changed from 94,133 to 120,036. The original sentence is struck through, the Contradicted box fills, the risk bar runs up, and the evidence panel marks the filing's 94,133 in red.">
+</p>
+<p align="center"><sub>"Inject a hallucination" changes one figure in a cited answer; the checker
+strikes the original, marks the line contradicted and shows the filing's figure.</sub></p>
+
 ## Results
 
 Every number in this README is generated from [`eval/reports/`](eval/reports/) by `make eval`.
@@ -55,6 +62,15 @@ then press **Inject a hallucination**: one number, scale, year or direction in t
 changed while its citation is kept, and the checker flags it. To use Claude, an
 OpenAI-compatible endpoint or Ollama, copy `.env.example` to `.env`; for a local Ollama container
 run `docker compose --profile ollama up`.
+
+| The first screen | A caught hallucination |
+|---|---|
+| <img src="docs/images/first-screen.png" alt="The FinRAG-Guard UI: a blue sidebar with numbered settings, a summary band (faithfulness, max risk, flagged, time) and three claim lines, each with Supported, Contradicted and Unverifiable boxes and a risk bar."> | <img src="docs/images/catch.png" alt="An injected number change caught: the altered line with its original struck through, the Contradicted box filled, the reason (the claim says 120,036, the evidence 94,133), the cited evidence with 94,133 marked, and a numbers table showing one mismatch."> |
+
+<p align="center"><img src="docs/images/catch-mobile.png" width="300" alt="The same caught line on a phone: the verdict shows as a mark and the word contradicted under the claim, above the reason and the evidence."></p>
+
+_Screenshots are from the full index of 20 real 10-Ks with the offline answerer; a fresh clone
+shows the two sample filings instead._
 
 Without Docker:
 

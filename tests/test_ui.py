@@ -116,9 +116,21 @@ def test_evidence_printed_like_the_claim() -> None:
     swapped = NumericCheck(claim_text="$97.69 million", kind="currency", value=9.769e7,
                            status=NumericStatus("mismatch"), evidence_value=9.769e10)  # fmt: skip
     assert evidence_as_claimed(swapped) == "$97.69 billion"
+
     none = NumericCheck(claim_text="12%", kind="percent", value=12.0,
                         status=NumericStatus("absent"))  # fmt: skip
     assert evidence_as_claimed(none) == ""
+
+
+def test_reason_states_the_evidence_size_once() -> None:
+    from finrag.render import _reason_html
+
+    same = _reason_html(
+        "number: the claim says $59.78 billion, the evidence 97.69 (scaled 9.769e+10)"
+    )
+    assert "the evidence 97.69 billion<" in same
+    table = _reason_html("number: the claim says 71,106, the evidence 78,453 (scaled 7.8453e+10)")
+    assert "the evidence 78,453 (78.453 billion)" in table
 
 
 # --- injecting a hallucination ---------------------------------------------------------------

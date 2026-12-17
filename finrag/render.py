@@ -262,12 +262,14 @@ def _reason_html(reason: str) -> str:
     if not message:
         kind, message = "", reason
     message = message.split(": [", 1)[0]
-    # "(scaled 9.769e+10)" -> "(97.69 billion)": the evidence's size, in words.
-    message = re.sub(
-        r"\(scaled ([-\d.e+]+)\)",
-        lambda m: f"({format_value(float(m.group(1)), 'count')})",
-        message,
-    )
+
+    # "the evidence 97.69 (scaled 9.769e+10)" -> "the evidence 97.69 billion"; a figure printed
+    # in a scaled table keeps its size in words: "78,453 (78.453 billion)".
+    def _scaled(m: re.Match[str]) -> str:
+        words = format_value(float(m.group(2)), "count")
+        return words if words.startswith(m.group(1) + " ") else f"{m.group(1)} ({words})"
+
+    message = re.sub(r"(\d[\d,.]*) \(scaled ([-\d.e+]+)\)", _scaled, message)
     label = f"<b>{escape(kind.capitalize())}</b>" if kind else ""
     return f"<li>{label}{escape(message)}</li>"
 
