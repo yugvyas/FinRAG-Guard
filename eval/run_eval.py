@@ -310,7 +310,8 @@ def render_per_type(report: dict[str, Any]) -> str:
 # weak, so the README never claims a weakness the numbers don't show, or hides one they do.
 WHY = {
     "paraphrase": "the offline lexical NLI misses synonyms its small map doesn't cover "
-    '("about" for "approximately", "totaled" for "was"); DeBERTa NLI is the intended fix',
+    '("about" for "approximately", "totaled" for "was"). DeBERTa NLI follows such wording, '
+    "but on this benchmark it flags more correct claims overall (see the Detector table)",
     "none": "a real sentence can clash with another context sentence the checker reads",
     "number_change": "a changed number sometimes equals another real figure in the context",
     "scale_swap": "a bare table cell with no units caption can be read at any scale",
@@ -340,6 +341,8 @@ def real_world_line(rw: dict[str, Any]) -> str:
     m, n = rw["metrics"], rw["n"]
     flags = f"{real_world_false_flags(rw):.0%} of correct claims flagged by mistake"
     where = " (dev set: checker fixes were found on it)" if rw.get("split") == "dev" else ""
+    if "deberta" in rw:
+        flags += f" ({real_world_false_flags(rw['deberta']):.0%} with DeBERTa NLI)"
     if not rw.get("hallucinated", m["tp"] + m["fn"]):
         return f"{n} claims, none labelled hallucinated: {flags}{where}"
     return f"F1 {_f(m['f1'])} on {n} claims ({rw['hallucinated']} hallucinated); {flags}{where}"
@@ -487,9 +490,23 @@ def render_markdown(report: dict[str, Any], charts: dict[str, str]) -> str:
             "",
             f"**{real_world_line(rw)}.**",
             "",
-            "| Checker verdict on claims labelled supported | Claims |",
-            "|---|---|",
-            *(f"| {v} | {k} |" for v, k in sup.items()),
+            "Checker verdicts on the claims labelled supported:",
+            "",
+            "| NLI | Flagged by mistake | supported | unverifiable | contradicted |",
+            "|---|---|---|---|---|",
+            *(
+                f"| {name} | {real_world_false_flags(r):.0%} | "
+                + " | ".join(
+                    str(r["verdicts_on_supported"].get(v, 0))
+                    for v in ("supported", "unverifiable", "contradicted")
+                )
+                + " |"
+                for name, r in (
+                    ("lexical (default)", {**rw, "verdicts_on_supported": sup}),
+                    ("DeBERTa", rw.get("deberta")),
+                )
+                if r
+            ),
         ]
         if rw.get("hallucinated"):
             out += ["", "| Detector | n | P | R | F1 | AUROC | AUPRC | Note |",
@@ -566,6 +583,14 @@ def update_summary(report: dict[str, Any], report_name: str, paths: Sequence[Pat
 # --------------------------------------------------------------------------------------------
 
 
+def on_supported(results: Sequence[ClaimResult], ys: Sequence[int]) -> dict[str, int]:
+    """Verdict counts over the claims labelled supported (y = 0)."""
+    return {
+        v.value: sum(r.verdict == v for r, y in zip(results, ys, strict=True) if not y)
+        for v in Verdict
+    }
+
+
 def deberta_available() -> bool:
     import importlib.util
 
@@ -581,8 +606,13 @@ def evaluate(
     judge: bool = False,
     real_world: Path | None = REAL_WORLD,
     make_checker: Callable[..., Checker] | None = None,
+    deberta: bool | None = None,
 ) -> dict[str, Any]:
+    """``deberta`` adds the neural-NLI rows (default: when the ml extra is installed). Tests
+    pass False: loading the model may need the network."""
     make = make_checker or (lambda signals: Checker(settings, signals=signals))
+    if deberta is None:
+        deberta = deberta_available()
     dev = [i for i in items if i.split == "dev"]
     test = [i for i in items if i.split == "test"]
 
@@ -602,7 +632,7 @@ def evaluate(
             ablations["+ LLM judge"] = detector_metrics(r.labels(), r.preds(), r.risks())
     else:
         ablations["+ LLM judge"] = {"skipped": "not run, needs --judge and an LLM provider"}
-    if deberta_available():
+    if deberta:
         dc = Checker(settings, nli=DebertaNLI(settings.nli_model), signals=FULL)
         r = run_checker("default, DeBERTa NLI", dc, test, chunks)
         ablations["default, DeBERTa NLI"] = detector_metrics(r.labels(), r.preds(), r.risks())
@@ -671,9 +701,19 @@ def evaluate(
                   "llms": sorted({x["llm"] for x in labelled}),
                   "questions": len({x["question_id"] for x in labelled}),
                   "verdicts": {v.value: sum(r.verdict == v for r in results) for v in Verdict},
-                  "verdicts_on_supported": {
-                      v.value: sum(r.verdict == v for r, y in zip(results, ys, strict=True)
-                                   if not y) for v in Verdict}}  # fmt: skip
+                  "verdicts_on_supported": on_supported(results, ys)}  # fmt: skip
+            # The same claims with the neural NLI, when the ml extra is installed.
+            if deberta:
+                dk = Checker(settings, nli=DebertaNLI(settings.nli_model), signals=FULL)
+                dres = [dk.check_claims([Claim(text=x["claim"],
+                                               cited_sources=x["cited_sources"])],
+                                        [chunks[c] for c in x["context_chunk_ids"]]).claims[0]
+                        for x in labelled]  # fmt: skip
+                dpreds = [int(r.verdict != Verdict.SUPPORTED) for r in dres]
+                rw["deberta"] = {
+                    "metrics": detector_metrics(ys, dpreds, [r.risk for r in dres]),
+                    "verdicts_on_supported": on_supported(dres, ys),
+                }
 
     return {
         "date": date.today().isoformat(),

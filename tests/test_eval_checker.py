@@ -242,7 +242,7 @@ def test_evaluate_writes_report_and_readme(
     sample: tuple[list[Chunk], HybridIndex], items: list[BenchmarkItem], tmp_path: Path
 ) -> None:
     chunks = {c.id: c for c in sample[0]}
-    report = ev.evaluate(items, chunks, Settings(), backends=(), real_world=None)
+    report = ev.evaluate(items, chunks, Settings(), backends=(), real_world=None, deberta=False)
     assert set(report["ablations"]) >= {name for name, _ in ev.ABLATIONS}
     assert "skipped" in report["ablations"]["+ LLM judge"]
     assert set(report["per_type"]) <= {"none", "paraphrase", *bb.NEGATIVE_TYPES}

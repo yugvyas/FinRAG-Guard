@@ -146,6 +146,8 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
   (`eval/charts.py`, hand-written, validated palette, dark-mode aware). The weak-spot list in
   the report and README is generated from thresholds (`WEAK_RECALL`, `WEAK_FALSE_FLAGS`);
   the reason text per claim type is in `WHY`, so keep it true when the checker changes.
+- With `[ml]` installed, `make eval` adds DeBERTa rows (benchmark and real-world) and the
+  re-rank row; tests pass `evaluate(..., deberta=False)` so they never load a model.
 - Real-world set: `collect_real_claims.py` appends to `eval/real_world_unlabelled.jsonl`
   (git-ignored); `label_real_claims.py` shows each claim with its cited sources (never the
   checker's verdict) and appends labels to `eval/real_world.jsonl`, reported when present.
@@ -182,9 +184,9 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
 - [x] Phase 1: data and ingestion (20 real 10-Ks â†’ 13,247 chunks, Items 7 and 8 in all 20)
-- [x] Phase 2: retrieval (gate met with LSA; BGE and re-rank rows need `[ml]` and are not run yet)
+- [x] Phase 2: retrieval (gate met with LSA; re-rank row run with `[ml]`; BGE not run yet)
 - [x] Phase 3: generation (all 4 providers behind `LLM.complete`; only offline run for real)
-- [x] Phase 4: hallucination checker (95 tests; lexical NLI only, DeBERTa and judge untested live)
+- [x] Phase 4: hallucination checker (95 tests; DeBERTa NLI run in the eval; judge untested live)
 - [x] Phase 5: benchmark and eval (synthetic benchmark + report; real-world labels, LLM judge,
   DeBERTa and non-offline backends need the user's keys/labelling and are reported as not run)
 - [x] Phase 6: API, UI, Docker, CI eval smoke test (400 tests; image build untested locally)
