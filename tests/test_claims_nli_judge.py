@@ -179,3 +179,20 @@ def test_quote_matching_ignores_case_spacing_and_pipes() -> None:
     table = CHUNK.model_copy(update={"text": "Fuel | 455 | 512", "is_table": True})
     assert quote_in_context("fuel 455 512", [table])
     assert not quote_in_context("Fuel", [table])  # too short to prove anything
+
+
+def test_lexical_ignores_stop_words_that_stem_differently_and_scale_words() -> None:
+    # "were" stems to "wer" and "million" is part of the number: neither is content.
+    premise = "Apple Inc. (AAPL): Total net sales: 416,161 (2025); 391,035 (2024)"
+    entail, contradict = LexicalNLI().score(
+        [(premise, "AAPL's total net sales in FY2025 were $416,161 million.")]
+    )[0]
+    assert entail == 1.0 and contradict == 0.0
+
+
+def test_lexical_finds_a_company_written_as_one_word() -> None:
+    premise = "JPMORGAN CHASE & CO (JPM): Diluted earnings per share: 20.02 (2025)"
+    entail, contradict = LexicalNLI().score(
+        [(premise, "JPMorganChase's diluted earnings per share in 2025 were $20.02.")]
+    )[0]
+    assert entail == 1.0 and contradict == 0.0

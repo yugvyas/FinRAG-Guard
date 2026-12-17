@@ -326,6 +326,25 @@ WHY = {
 WEAK_RECALL, WEAK_FALSE_FLAGS = 0.9, 0.05
 
 
+def real_world_false_flags(rw: dict[str, Any]) -> float:
+    """Share of claims labelled supported that the checker did not call supported."""
+    m = rw["metrics"]
+    return m["fp"] / max(m["fp"] + m["tn"], 1)
+
+
+def real_world_line(rw: dict[str, Any]) -> str:
+    """The real-world result in one phrase. With no hallucinated labels there is nothing to
+    catch, so F1 and recall are undefined and only false flags are reported."""
+    if "skipped" in rw:
+        return "not labelled yet"
+    m, n = rw["metrics"], rw["n"]
+    flags = f"{real_world_false_flags(rw):.0%} of correct claims flagged by mistake"
+    where = " (dev set: checker fixes were found on it)" if rw.get("split") == "dev" else ""
+    if not rw.get("hallucinated", m["tp"] + m["fn"]):
+        return f"{n} claims, none labelled hallucinated: {flags}{where}"
+    return f"F1 {_f(m['f1'])} on {n} claims ({rw['hallucinated']} hallucinated); {flags}{where}"
+
+
 def render_weak_spots(report: dict[str, Any]) -> str:
     lines = []
     for t, v in report["per_type"].items():
@@ -341,6 +360,15 @@ def render_weak_spots(report: dict[str, Any]) -> str:
     if "skipped" in rw:
         lines.append("- **Real LLM answers**: the hand-labelled set isn't labelled yet, so "
                      "synthetic-to-real transfer is unmeasured.")  # fmt: skip
+    elif "n" in rw:
+        if real_world_false_flags(rw) > WEAK_FALSE_FLAGS:
+            lines.append(f"- **Real LLM answers**: {real_world_false_flags(rw):.0%} of the "
+                         f"{rw['metrics']['fp'] + rw['metrics']['tn']} claims hand-labelled "
+                         "supported were flagged. Real answers paraphrase, round and add "
+                         "framing sentences that the synthetic benchmark lacks.")  # fmt: skip
+        if not rw.get("hallucinated"):
+            lines.append("- **Real LLM answers**: no claim was labelled hallucinated, so recall "
+                         "on real hallucinations is unmeasured.")  # fmt: skip
     for name, m in report["ablations"].items():
         if "skipped" in m:
             lines.append(f"- **{name}**: {m['skipped']}.")
@@ -443,7 +471,30 @@ def render_markdown(report: dict[str, Any], charts: dict[str, str]) -> str:
     if "skipped" in rw:
         out.append(rw["skipped"])
     else:
-        out.append(_metric_row("default detector", rw["metrics"]).replace("| - |", "|"))
+        sup = rw.get("verdicts_on_supported", {})
+        out += [
+            f"{rw['n']} claims from {', '.join(rw.get('llms', []))} answering "
+            f"{rw.get('questions', '?')} of the eval questions, labelled by hand against the "
+            f"sources each answer cited ({rw.get('hallucinated', 0)} hallucinated; "
+            f"{rw.get('not_claims', 0)} marked not a claim and left out).",
+            "",
+            "These are the **dev** labels: the checker was fixed on misses found in them, so "
+            "they flatter it. Claims labelled after that are the held-out test set and replace "
+            "them here."
+            if rw.get("split") == "dev"
+            else f"These are the held-out **test** labels. {rw.get('dev_n', 0)} earlier dev "
+            "labels, used to find checker fixes, are left out.",
+            "",
+            f"**{real_world_line(rw)}.**",
+            "",
+            "| Checker verdict on claims labelled supported | Claims |",
+            "|---|---|",
+            *(f"| {v} | {k} |" for v, k in sup.items()),
+        ]
+        if rw.get("hallucinated"):
+            out += ["", "| Detector | n | P | R | F1 | AUROC | AUPRC | Note |",
+                    "|---|---|---|---|---|---|---|---|",
+                    _metric_row("default detector", rw["metrics"])]  # fmt: skip
     out += ["", "## Checker speed", "",
             f"{report['speed']['ms_per_claim']:.1f} ms per claim on CPU over the benchmark "
             "(default detector, lexical NLI).", ""]  # fmt: skip
@@ -480,7 +531,7 @@ def render_summary(report: dict[str, Any]) -> str:
     caught = sum(t["flagged"] * t["n"] for t in numeric) / max(sum(t["n"] for t in numeric), 1)
     b = report["benchmark"]
     rw = report["real_world"]
-    real = "not labelled yet" if "skipped" in rw else f"F1 {_f(rw['metrics']['f1'])}"
+    real = real_world_line(rw)
     rows = [
         ("Hallucination detector F1 (default / calibrated risk)",
          f"{_f(default['f1'])} / {_f(cal['f1'])}"),
@@ -598,6 +649,14 @@ def evaluate(
         labelled = [
             json.loads(line) for line in real_world.read_text().splitlines() if line.strip()
         ]
+        # Labels made before a checker fix found on them are "dev"; the report uses the
+        # held-out "test" labels once there are any. Rows from before splits existed are dev.
+        has_test = any(x.get("split") == "test" for x in labelled)
+        split = "test" if has_test else "dev"
+        dev_n = sum(x.get("split", "dev") == "dev" and x.get("label") in ("supported",
+                    "hallucinated") for x in labelled)  # fmt: skip
+        labelled = [x for x in labelled if x.get("split", "dev") == split]
+        not_claims = sum(x.get("label") == "n/a" for x in labelled)
         labelled = [x for x in labelled if x.get("label") in ("supported", "hallucinated")]
         if labelled:
             ck = make(FULL)
@@ -607,7 +666,14 @@ def evaluate(
             ys = [int(x["label"] == "hallucinated") for x in labelled]
             preds = [int(r.verdict != Verdict.SUPPORTED) for r in results]
             rw = {"metrics": detector_metrics(ys, preds, [r.risk for r in results]),
-                  "n": len(labelled)}  # fmt: skip
+                  "n": len(labelled), "hallucinated": sum(ys), "not_claims": not_claims,
+                  "split": split, "dev_n": dev_n,
+                  "llms": sorted({x["llm"] for x in labelled}),
+                  "questions": len({x["question_id"] for x in labelled}),
+                  "verdicts": {v.value: sum(r.verdict == v for r in results) for v in Verdict},
+                  "verdicts_on_supported": {
+                      v.value: sum(r.verdict == v for r, y in zip(results, ys, strict=True)
+                                   if not y) for v in Verdict}}  # fmt: skip
 
     return {
         "date": date.today().isoformat(),

@@ -74,6 +74,12 @@ _AUX = {stem(w) for w in ("do", "does", "did", "can", "could", "may", "might", "
 _ABBREVIATIONS = {stem(k) for k in FINANCE_ABBREVIATIONS} | set(FINANCE_ABBREVIATIONS)
 
 
+# Stop words are listed unstemmed; "were" stems to "wer", so check the stems too.
+_STOP = set(STOPWORDS) | {stem(w) for w in STOPWORDS}
+# Scale words belong to the numbers, which are dropped: a table row never prints "million".
+_SCALE_WORDS = {stem(w) for w in ("thousand", "million", "billion", "trillion")}
+
+
 def _content(text: str) -> set[str]:
     """Stemmed content words, direction verbs collapsed, numbers dropped (Signal A has them).
     Abbreviations are spelled out: "EPS" counts as "earnings per share"."""
@@ -81,7 +87,8 @@ def _content(text: str) -> set[str]:
         _canonical(t)
         for t in tokenize(expand_abbreviations(text), stem_words=True)
         if not t[0].isdigit()
-        and (t in _UP or t in _DOWN or t not in STOPWORDS)
+        and (t in _UP or t in _DOWN or t not in _STOP)
+        and t not in _SCALE_WORDS
         and t not in _NEGATIONS
         and t not in _WHEN
         and t not in _AUX
@@ -99,12 +106,28 @@ def _direction(terms: set[str]) -> int:
     return (1 if up else 0) - (1 if down else 0)
 
 
-def _entities(text: str) -> set[str]:
+def _entities(text: str) -> dict[str, str]:
+    """Stemmed capitalised names → the name in lower case ("JPMorganChase's" → "jpmorganchase").
+    "FY" in "FY2025" is a period, not a name."""
+    names = (w.lower().removesuffix("'s") for w in _CAPITALISED.findall(text))
     return {
-        stem(w.lower().removesuffix("'s"))
-        for w in _CAPITALISED.findall(text)
-        if w.lower() not in _COMMON_CAPS and w.lower() not in FINANCE_ABBREVIATIONS
+        stem(w): w
+        for w in names
+        if w not in _COMMON_CAPS and w not in FINANCE_ABBREVIATIONS and w not in _WHEN
     }
+
+
+def _respelled_entities(hypothesis: str, premise: str) -> set[str]:
+    """Names the premise has spelled differently: one word in one, several in the other
+    ("JPMorganChase" / "JPMORGAN CHASE & CO"). Five letters or more, so no chance hits."""
+    squashed = re.sub(r"[^a-z]", "", premise.lower())
+    return {s for s, name in _entities(hypothesis).items() if len(name) >= 5 and name in squashed}
+
+
+def _missing_entities(hypothesis: str, premise: str) -> set[str]:
+    """Names in the hypothesis the premise never mentions, in any spelling."""
+    words = set(tokenize(premise, stem_words=True))
+    return set(_entities(hypothesis)) - words - _respelled_entities(hypothesis, premise)
 
 
 class LexicalNLI:
@@ -130,14 +153,15 @@ class LexicalNLI:
         flipped = direction_h != 0 and direction_p == -direction_h
         # A flipped direction shouldn't count as missing words as well.
         h_cmp = {t for t in h if not (flipped and t.endswith("direction"))}
-        coverage = len(h_cmp & p) / len(h_cmp) if h_cmp else 0.0
+        covered = h_cmp & (p | _respelled_entities(hypothesis, premise))
+        coverage = len(covered) / len(h_cmp) if h_cmp else 0.0
         # Squared, so a contradiction needs text that is mostly about the same thing.
         entail = coverage**2
         # A claim of one or two content words ("Fuel: 455") shares them with many unrelated
         # sentences, so its contradictions count for less.
         contradict_base = entail * min(1.0, len(h_cmp) / 3)
         contradict = 0.0
-        missing = _entities(hypothesis) - set(tokenize(premise, stem_words=True))
+        missing = _missing_entities(hypothesis, premise)
         if missing:
             entail *= 0.5
             contradict = 0.5 * contradict_base

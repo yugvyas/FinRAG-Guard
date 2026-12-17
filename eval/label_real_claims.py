@@ -126,6 +126,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--status", action="store_true", help="print counts and exit")
     parser.add_argument("--no-color", action="store_true")
+    parser.add_argument(
+        "--split", choices=("test", "dev"), default="test",
+        help="test (default): held out, never used to change the checker; dev: may be",
+    )  # fmt: skip
     args = parser.parse_args(argv)
     labelled = read_jsonl(LABELLED)
     todo = remaining(read_jsonl(UNLABELLED), labelled)
@@ -152,7 +156,9 @@ def main(argv: list[str] | None = None) -> int:
             elif choice == "n":
                 note = input("note: ").strip()
             elif choice in LABELS:
-                append_label(LABELLED, {**row, "label": LABELS[choice], "note": note})
+                append_label(
+                    LABELLED, {**row, "label": LABELS[choice], "note": note, "split": args.split}
+                )
                 done += 1
                 break
             elif choice == "u":
@@ -169,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
             elif choice == "q":
                 print(f"saved to {LABELLED}")
                 return 0
+            else:
+                print(f"? {choice!r} is not a key here: type one letter (s, h, x, a, n, u, k or q)")
     print(f"all done: {LABELLED}")
     return 0
 

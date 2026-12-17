@@ -8,6 +8,7 @@ that set separately.
 
     python eval/collect_real_claims.py --provider ollama
     python eval/collect_real_claims.py --provider anthropic
+    python eval/collect_real_claims.py --provider ollama --questions q13 q25  # reruns
 """
 
 from __future__ import annotations
@@ -38,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--model", help="override FINRAG_LLM_MODEL")
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument(
+        "--questions", nargs="+", metavar="ID", help="only these question ids, e.g. q13 q25"
+    )
     args = parser.parse_args(argv)
     updates: dict[str, object] = {"llm_provider": args.provider}
     if args.model:
@@ -47,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     written = 0
     with args.out.open("a", encoding="utf-8") as f:
         for q in load_questions():
+            if args.questions and q.id not in args.questions:
+                continue
             try:
                 result = pipeline.ask(q.question, check=False)
             except LLMError as exc:

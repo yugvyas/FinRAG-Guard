@@ -15,6 +15,7 @@ It also flags a direction mismatch: "increased" in the claim where the matching 
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -84,6 +85,13 @@ _YEAR_AFTER = re.compile(
 # Words right before a number that make it the prior period's: "to $455 million from $512
 # million", "compared with $4.4 billion", "versus 39.8%".
 _PRIOR = re.compile(r"\b(?:from|compared\s+(?:to|with)|versus|vs\.?)\s*$", re.IGNORECASE)
+# The same words right before a year mention make it the comparison year: "compared to fiscal
+# 2024", "from the fiscal year 2023", "versus 2023". Optional "the", "fiscal" and "year" may sit
+# between the word and the year. Such a year never dates the sentence's other figures.
+_PRIOR_YEAR = re.compile(
+    r"\b(?:from|compared\s+(?:to|with)|versus|vs\.?)\s+(?:the\s+)?(?:fiscal\s+)?(?:year\s+)?$",
+    re.IGNORECASE,
+)
 # A rendered table cell's column label: "1,707 (2024)" or "6.08 (September 28, 2024)".
 # A unit word may sit in between: "11.9 years (December 31, 2023)".
 _COLUMN_AFTER = re.compile(r"^\s*(?:[A-Za-z]+\s+){0,2}\((?P<label>[^()]*)\)")
@@ -309,7 +317,11 @@ def extract_quantities(
 
     # Years no quantity claimed: if exactly one, it dates the quantities without a year
     # ("During 2024, revenue was $4.8 billion"); otherwise fall back to the default.
-    free = {y for i, (s, _, y) in enumerate(years) if i not in claimed_years and s >= len(label)}
+    free = {
+        y
+        for i, (s, _, y) in enumerate(years)
+        if i not in claimed_years and s >= len(label) and not _PRIOR_YEAR.search(text[:s])
+    }
     implied = free.pop() if len(free) == 1 else default_year
 
     def year(q: dict[str, object]) -> int | None:
@@ -412,6 +424,17 @@ def _describe(e: Quantity, s: ContextSentence) -> str:
 
 
 _MATCH_OVERLAP = 0.34  # a value counts as found only in a related place
+_DISTINCTIVE_DIGITS = 3  # an exact copy of 85.8 or 24,875 is unlikely to be a coincidence
+
+
+def significant_digits(q: Quantity) -> int:
+    """Digits that carry information as printed: 3 for "$85.8", "297", "0.455"; 1 for "1,000";
+    2 for "23%". Trailing zeros of a whole number are rounding, not information."""
+    decimals = max(0, round(-math.log10(2 * q.half_unit)))
+    digits = f"{abs(q.raw):.{decimals}f}".replace(".", "").lstrip("0")
+    return len(digits if decimals else digits.rstrip("0"))
+
+
 _RIVAL_OVERLAP = 0.5  # a different value contradicts only when the context clearly agrees
 
 
@@ -505,6 +528,14 @@ def _check_one(
             f"{' (scaled ' + _fmt(best[1].value) + ')' if best[1].scale != 1 else ''}: "
             f"{_describe(best[1], best[0])}"
         )
+        return
+    # A distinctive figure copied exactly, in its own period, from a sentence that shares some
+    # wording is found even below the usual overlap: real answers say "buybacks" where the
+    # filing says "repurchased ... common stock". Nothing above contradicted it, and an entity
+    # swap ("Salaries" for "Fuel") shares no words with the row it copied, so stays absent.
+    copied = [x for x in related if x[2] > 0 and _same_period(q, x[1]) and close(q, x[1], 0.0)]
+    if copied and significant_digits(q) >= _DISTINCTIVE_DIGITS:
+        check(NumericStatus.MATCH, max(copied, key=lambda x: x[2]))
         return
     check(NumericStatus.ABSENT, None)
     report.reasons.append(f"number: {q.text} is not in the sources")

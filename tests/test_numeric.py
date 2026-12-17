@@ -8,6 +8,7 @@ from finrag.hallucination.numeric import (
     close,
     extract_quantities,
     parse_caption_scale,
+    significant_digits,
     verify,
 )
 from finrag.schemas import ContextSentence, NumericStatus
@@ -263,9 +264,75 @@ def test_number_about_something_else_is_absent_not_a_mismatch() -> None:
 def test_company_names_are_ignored_in_context() -> None:
     claim = "Bluefin's fuel expense was $455 million in 2024."
     assert verify(claim, FUEL_TABLE, ignore=frozenset({"bluefin"})).all_match
-    assert not verify(claim, FUEL_TABLE).all_match  # "bluefin" dilutes the match context
+    assert "bluefin" in extract_quantities(claim)[0].context  # without ignore it dilutes it
 
 
 def test_claim_without_numbers_has_no_checks() -> None:
     report = verify("Fuel expense decreased as diesel prices eased.", FUEL)
     assert report.checks == [] and report.all_match and report.absent_share == 0.0
+
+
+# --- real LLM answers (eval/real_world.jsonl, the development half) ---------------------------
+
+BUYBACK = ctx(
+    "During 2026, the Company repurchased 297 million shares of its common stock for "
+    "$85.8 billion.",
+    year=2026,
+)
+
+
+def test_exact_distinctive_figure_matches_despite_different_wording() -> None:
+    # "buybacks" vs "repurchased ... common stock": one shared word, below the usual overlap,
+    # but $85.8 billion and 297 million are copied exactly and nothing contradicts them.
+    claim = "Apple spent $85.8 billion on share buybacks in fiscal 2026, and it repurchased 297 million shares during the same period."  # noqa: E501
+    report = verify(claim, BUYBACK, ignore=frozenset({"appl"}))
+    assert [c.status for c in report.checks] == [NumericStatus.MATCH, NumericStatus.MATCH]
+
+
+def test_exact_figure_with_no_shared_word_stays_absent() -> None:
+    # An entity swap keeps the number and changes what it measures: still not a match.
+    assert verify("Salaries were $455 million in 2024.", FUEL_TABLE).checks[0].status == (
+        NumericStatus.ABSENT
+    )
+
+
+def test_short_exact_figure_needs_the_usual_overlap() -> None:
+    # Two significant digits coincide too easily ("23%" is everywhere).
+    report = verify(
+        "Capital spending on new stores rose 23% in 2024.",
+        ctx("Advertising costs on digital platforms increased 23% in 2024."),
+    )
+    assert report.checks[0].status == NumericStatus.ABSENT
+
+
+def test_year_after_compared_to_does_not_date_the_other_figures() -> None:
+    q = extract_quantities(
+        "Greater China sales decreased by 4% in fiscal 2025 compared to fiscal 2024, "
+        "reaching $64,377 million."
+    )
+    assert q[0].year == 2025 and q[1].year != 2024
+    table = ctx("Greater China: 64,377 (2025); (4)% (Change); 66,952 (2024)", year=2025, scale=1e6)
+    claim = (
+        "Apple's Greater China sales decreased by 4% in fiscal 2025 compared to fiscal 2024, "
+        "reaching $64,377 million."
+    )
+    report = verify(claim, table, ignore=frozenset({"appl"}))
+    assert not report.period_mismatch and report.all_match
+
+
+@pytest.mark.parametrize(
+    ("text", "digits"),
+    [("$85.8 billion", 3), ("297 million", 3), ("24,875", 5), ("$20.02", 4), ("0.455", 3),
+     ("1,000", 1), ("23%", 2), ("(5,349)", 4), ("$1.20", 3)],
+)  # fmt: skip
+def test_significant_digits(text: str, digits: int) -> None:
+    assert significant_digits(extract_quantities(text)[0]) == digits
+
+
+@pytest.mark.parametrize(
+    "tail", ["compared to fiscal 2024", "compared with 2024", "from the fiscal year 2024",
+             "versus 2024", "vs. FY2024"],
+)  # fmt: skip
+def test_prior_year_forms_do_not_date_other_figures(tail: str) -> None:
+    q = extract_quantities(f"Sales were $64,377 million, {tail}.", default_year=2025)
+    assert q[0].year == 2025

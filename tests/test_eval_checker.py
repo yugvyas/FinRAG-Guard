@@ -289,6 +289,23 @@ def test_weak_spots_follow_the_numbers() -> None:
     assert "number_change" not in text and "**none**" not in text
 
 
+def test_real_world_with_no_hallucinations_reports_false_flags_not_f1() -> None:
+    m = ev.detector_metrics([0, 0, 0, 0], [1, 0, 0, 0], [0.9, 0.1, 0.2, 0.1])
+    rw = {"metrics": m, "n": 4, "hallucinated": 0}
+    assert (
+        ev.real_world_line(rw)
+        == "4 claims, none labelled hallucinated: 25% of correct claims flagged by mistake"
+    )
+    text = ev.render_weak_spots({"per_type": {}, "real_world": rw, "ablations": {}})
+    assert "25% of the 4 claims hand-labelled supported were flagged" in text
+    assert "recall on real hallucinations is unmeasured" in text
+    both = {"metrics": ev.detector_metrics([1, 0], [1, 0], [0.9, 0.1]), "n": 2, "hallucinated": 1}
+    assert ev.real_world_line(both).startswith("F1 1.000 on 2 claims (1 hallucinated)")
+    assert ev.real_world_line({"skipped": "x"}) == "not labelled yet"
+    dev = {**rw, "split": "dev"}
+    assert ev.real_world_line(dev).endswith("(dev set: checker fixes were found on it)")
+
+
 # --- charts ------------------------------------------------------------------------------------
 
 

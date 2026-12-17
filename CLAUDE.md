@@ -117,6 +117,12 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
   except per-share rows. A number after "from" / "compared with" is the prior year's.
 - Match vs mismatch needs context: the claim number's nearby content words (company names
   removed) must overlap the evidence number's. No overlap â†’ `absent`, never `mismatch`.
+- Exception for real answers' wording ("buybacks" vs "repurchased"): an exact copy of a figure
+  with 3+ significant digits, in its own period, sharing at least one context word, with no
+  rival, is a match. An entity swap shares no words with the row it copied, so stays absent.
+- A year after "compared to" / "from" / "versus" is the comparison year: it never dates the
+  sentence's other figures. Lexical NLI checks stop words after stemming too ("were" â†’ "wer"),
+  drops scale words, and accepts a company name written as one word ("JPMorganChase").
 - Lexical NLI squares coverage and damps contradictions from 1-2 word claims; evidence that
   states the claim outright (entail >= 0.95) overrides clashes with other sentences.
 - Deliberate addition to the plan's rules: **supported** also needs `citation_ok` not False
@@ -143,6 +149,8 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
 - Real-world set: `collect_real_claims.py` appends to `eval/real_world_unlabelled.jsonl`
   (git-ignored); `label_real_claims.py` shows each claim with its cited sources (never the
   checker's verdict) and appends labels to `eval/real_world.jsonl`, reported when present.
+  Labels carry `split`: the first 51 are `dev` (the checker was fixed on misses in them);
+  the labeller writes `test` by default, and the report uses test labels once any exist.
   The local model is `qwen3:8b` (pass `--model`; the config default `llama3.1:8b` isn't
   pulled); it reasons before answering, so run it with `FINRAG_LLM_MAX_TOKENS=4000`.
 
