@@ -176,19 +176,22 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
 - `finrag/hallucination/perturb.py` holds the text corruptions shared by the benchmark and the
   UI's "Inject a hallucination" button. Changing them changes `eval/benchmark.jsonl`: rebuild it
   and check the diff.
-- README and `docs/ARCHITECTURE.md` results sit between `<!-- headline:* -->`,
+- README and `docs/ARCHITECTURE.md` results sit between `<!-- headline:* -->`, `<!-- findings:* -->`
+  (README only),
   `<!-- checker-eval:* -->` and `<!-- retrieval-ablation:* -->` markers, rewritten by `make eval`.
 - Docker: one image for both services (`EXTRAS=api,ui` light, `api,ui,ml` full with models baked
-  in); compose mounts `./artifacts`. Docker was not available when Phase 6 was written, so the
-  image build is first verified by CI.
+  in); compose mounts `./artifacts`. The image is built and smoke-tested in CI.
 
 ## Status
 
 - [x] Phase 0: skeleton (pyproject, config, schemas, text, ruff, pytest, CI)
 - [x] Phase 1: data and ingestion (20 real 10-Ks â†’ 13,247 chunks, Items 7 and 8 in all 20)
 - [x] Phase 2: retrieval (gate met with LSA; re-rank row run with `[ml]`; BGE not run yet)
-- [x] Phase 3: generation (all 4 providers behind `LLM.complete`; only offline run for real)
+- [x] Phase 3: generation (all 4 providers behind `LLM.complete`; offline and Ollama run for
+  real; Anthropic and OpenAI untested live)
 - [x] Phase 4: hallucination checker (95 tests; DeBERTa NLI run in the eval; judge untested live)
-- [x] Phase 5: benchmark and eval (synthetic benchmark + report; real-world labels, LLM judge,
-  DeBERTa and non-offline backends need the user's keys/labelling and are reported as not run)
-- [x] Phase 6: API, UI, Docker, CI eval smoke test (400 tests; image build untested locally)
+- [x] Phase 5: benchmark and eval (synthetic benchmark + report; 293 hand-labelled real
+  claims from qwen3:8b and llama3.2:3b; LLM judge and non-offline end-to-end backends
+  not run)
+- [x] Phase 6: API, UI, Docker, CI eval smoke test (image built and smoke-tested in CI)
+- [x] Finish: UI redesign, README screenshots and generated findings (430+ tests)

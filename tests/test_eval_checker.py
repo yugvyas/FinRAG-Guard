@@ -12,6 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -267,6 +268,11 @@ def test_evaluate_writes_report_and_readme(
     assert "| Hallucination detector F1 (default / calibrated risk) |" in summary
     assert "not labelled yet" in summary and f"(../eval/reports/{md_path.name})" in summary
 
+    findings = ev.render_findings(report)
+    assert findings.startswith("- **Planted errors.** On planted errors the default checker")
+    assert "**The numeric verifier does most of the work.**" in findings
+    assert "Limits" not in findings  # no real-world labels, so nothing to qualify
+
     readme = tmp_path / "README.md"
     readme.write_text(f"intro\n\n{ev.README_START}\nold\n{ev.README_END}\n\nrest\n")
     ev.update_readme("NEW TABLE", md_path.name, readme)
@@ -289,6 +295,33 @@ def test_weak_spots_follow_the_numbers() -> None:
     assert "number_change" not in text and "**none**" not in text
 
 
+def _report_with(rw: dict[str, Any]) -> dict[str, Any]:
+    """The smallest report render_summary and render_findings accept."""
+    m = ev.detector_metrics([1, 0], [1, 0], [0.9, 0.1])
+    return {"ablations": {"numeric + NLI + citation (default)": m}, "real_world": rw,
+            "calibration": {"test": m}, "per_type": {"none": {"flagged": 0.01, "n": 9},
+            "paraphrase": {"flagged": 0.1, "n": 9}}, "speed": {"ms_per_claim": 1.0},
+            "benchmark": {"test_items": 2, "test_companies": ["X"], "test_hallucinated": 1},
+            "nli_backend": "lexical"}  # fmt: skip
+
+
+def test_findings_lead_with_the_real_world_gap() -> None:
+    rw = {
+        "metrics": ev.detector_metrics([1, 1, 1, 0, 0], [1, 1, 0, 1, 0], [0.9] * 5),
+        "n": 5,
+        "hallucinated": 3,
+        "verdicts_on_hallucinated": {"unverifiable": 2},
+        "verdicts_on_supported": {"supported": 1, "contradicted": 1},
+        "by_llm": {"o:a": {"n": 3, "hallucinated": 3}, "o:b": {"n": 2, "hallucinated": 0}},
+    }
+    text = ev.render_findings(_report_with(rw))
+    assert text.startswith("- **The synthetic benchmark flatters the checker.**")
+    assert "caught 2 of 3 hallucinations (67%)" in text
+    assert "Of the 2 caught, 2 were *unverifiable* and 0 *contradicted*" in text
+    assert "a hallucinated in 3 of 3 claims; b hallucinated in 0 of 2 claims." in text
+    assert "**Limits.** The real-world labels are one person's judgement" in text
+
+
 def test_real_world_with_no_hallucinations_reports_false_flags_not_f1() -> None:
     m = ev.detector_metrics([0, 0, 0, 0], [1, 0, 0, 0], [0.9, 0.1, 0.2, 0.1])
     rw = {"metrics": m, "n": 4, "hallucinated": 0}
@@ -303,6 +336,9 @@ def test_real_world_with_no_hallucinations_reports_false_flags_not_f1() -> None:
     assert ev.real_world_line(both).startswith("2 claims: caught 1 of 1 hallucinated claims;")
     weak = ev.render_weak_spots({"per_type": {}, "real_world": both, "ablations": {}})
     assert "100% of real hallucinations caught (only 1 hallucinated claims" in weak
+    summary = ev.render_summary(_report_with(both))
+    assert "| Real LLM hallucinations caught (hand-labelled) | 1 of 1 (100%) |" in summary
+    assert "| Correct real LLM claims flagged by mistake | 0% of 1 |" in summary
     rows = [{"llm": "a"}, {"llm": "a"}, {"llm": "b"}]
     assert ev.by_llm(rows, [1, 0, 0], [1, 1, 0]) == {
         "a": {"n": 2, "hallucinated": 1, "caught": 1, "supported": 1, "false_flags": 1},
