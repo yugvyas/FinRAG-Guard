@@ -115,6 +115,9 @@ SEC_USER_AGENT="Name email" python scripts/download_edgar.py -v   # 10 tickers Ã
   values; `(1,234)` and `(5.2)%` are negatives. Table rows are checked as rendered sentences
   ("Fuel: 455 (2024); 512 (2023)", from `chunker.table_sentences`) with the caption's scale,
   except per-share rows. A number after "from" / "compared with" is the prior year's.
+- Tolerance: a claim figure within its printed rounding matches; the 2% relative tolerance
+  (`numeric_rel_tol`) applies only to rounded figures. 4+ significant digits (`_EXACT_DIGITS`,
+  "97,690") is an exact copy, so 97,690 is not 2023's 96,773 though they're within 2%.
 - Match vs mismatch needs context: the claim number's nearby content words (company names
   removed) must overlap the evidence number's. No overlap â†’ `absent`, never `mismatch`.
 - Exception for real answers' wording ("buybacks" vs "repurchased"): an exact copy of a figure

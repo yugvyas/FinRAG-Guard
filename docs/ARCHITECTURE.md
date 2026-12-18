@@ -17,12 +17,12 @@ The numbers below are written into this file by `make eval` from the latest repo
 <!-- headline:start -->
 | Result | Value |
 |---|---|
-| Hallucination detector F1 (default / calibrated risk) | 0.928 / 0.941 |
-| AUROC of the risk score (hand-set / calibrated) | 0.938 / 0.945 |
-| Recall on numeric corruptions (number, scale, period) | 90.5% |
+| Hallucination detector F1 (default / calibrated risk) | 0.932 / 0.945 |
+| AUROC of the risk score (hand-set / calibrated) | 0.942 / 0.949 |
+| Recall on numeric corruptions (number, scale, period) | 91.4% |
 | Real sentences flagged by mistake | 1.1% |
 | Paraphrased sentences flagged by mistake | 15.1% |
-| Checker time per claim (CPU) | 1.2 ms |
+| Checker time per claim (CPU) | 1.3 ms |
 | Real LLM hallucinations caught (hand-labelled) | 39 of 51 (76%) |
 | Correct real LLM claims flagged by mistake | 49% of 190 (43% with DeBERTa NLI) |
 

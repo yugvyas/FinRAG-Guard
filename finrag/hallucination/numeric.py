@@ -384,13 +384,22 @@ def _readings(x: Quantity, other: Quantity) -> list[tuple[float, float]]:
     return out
 
 
+# A claim figure printed with this many significant digits is an exact copy ("97,690",
+# "$85.84 billion"), not a rounding, so it gets no relative tolerance: 97,690 is not 2023's
+# 96,773 even though the two are within 2%. Rounded figures ("$96.8 billion", "166,000") keep it.
+_EXACT_DIGITS = 4
+
+
 def close(q: Quantity, e: Quantity, rel_tol: float) -> bool:
-    """Same value within the stated rounding of either number, or ``rel_tol`` of the claim's.
+    """Same value within the stated rounding of either number, or ``rel_tol`` of the claim's
+    when the claim is rounded (fewer than ``_EXACT_DIGITS`` significant digits).
 
     "$1.2 billion" (half unit 0.05 billion) matches anything from 1.15 to 1.25 billion. When one
     side's scale is unknown (a bare number with no caption), each common scale is tried; when
     both are unknown the printed numbers are compared.
     """
+    if significant_digits(q) >= _EXACT_DIGITS:
+        rel_tol = 0.0
 
     def within(a: float, a_half: float, b: float, b_half: float) -> bool:
         tol = max(a_half, b_half, rel_tol * abs(a))

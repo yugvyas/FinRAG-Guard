@@ -23,12 +23,12 @@ Every number in this README is generated from [`eval/reports/`](eval/reports/) b
 <!-- headline:start -->
 | Result | Value |
 |---|---|
-| Hallucination detector F1 (default / calibrated risk) | 0.928 / 0.941 |
-| AUROC of the risk score (hand-set / calibrated) | 0.938 / 0.945 |
-| Recall on numeric corruptions (number, scale, period) | 90.5% |
+| Hallucination detector F1 (default / calibrated risk) | 0.932 / 0.945 |
+| AUROC of the risk score (hand-set / calibrated) | 0.942 / 0.949 |
+| Recall on numeric corruptions (number, scale, period) | 91.4% |
 | Real sentences flagged by mistake | 1.1% |
 | Paraphrased sentences flagged by mistake | 15.1% |
-| Checker time per claim (CPU) | 1.2 ms |
+| Checker time per claim (CPU) | 1.3 ms |
 | Real LLM hallucinations caught (hand-labelled) | 39 of 51 (76%) |
 | Correct real LLM claims flagged by mistake | 49% of 190 (43% with DeBERTa NLI) |
 
@@ -38,10 +38,10 @@ _Synthetic benchmark: 1216 claims from the 7 test companies (700 corrupted); NLI
 ## What the numbers say
 
 <!-- findings:start -->
-- **The synthetic benchmark flatters the checker.** On planted errors the default checker catches 90% of corrupted claims and wrongly flags 1.1% of unchanged sentences. On real LLM answers, hand-labelled, it caught 39 of 51 hallucinations (76%) and wrongly flagged 49% of correct claims: real answers reword, round and add framing sentences that planted errors don't.
+- **The synthetic benchmark flatters the checker.** On planted errors the default checker catches 91% of corrupted claims and wrongly flags 1.1% of unchanged sentences. On real LLM answers, hand-labelled, it caught 39 of 51 hallucinations (76%) and wrongly flagged 49% of correct claims: real answers reword, round and add framing sentences that planted errors don't.
 - **It catches real mistakes by missing support, not by finding a conflict.** Of the 39 caught, 34 were *unverifiable* and 5 *contradicted*: the checker usually sees that a claim isn't backed by its sources rather than pointing at the figure that disagrees.
-- **The numeric verifier does most of the work.** On its own it reaches F1 0.831, against 0.344 for NLI alone; the citation check adds 18 points of recall by catching right facts cited to the wrong source.
-- **DeBERTa NLI helps on real answers but not on the benchmark.** Benchmark F1 0.865 against 0.928; on real answers it flags 43% of correct claims against 49% and catches 40 hallucinations against 39, but calls 25 correct claims contradicted against 10. The offline lexical NLI stays the default.
+- **The numeric verifier does most of the work.** On its own it reaches F1 0.836, against 0.344 for NLI alone; the citation check adds 18 points of recall by catching right facts cited to the wrong source.
+- **DeBERTa NLI helps on real answers but not on the benchmark.** Benchmark F1 0.866 against 0.932; on real answers it flags 43% of correct claims against 49% and catches 40 hallucinations against 39, but calls 26 correct claims contradicted against 11. The offline lexical NLI stays the default.
 - **Which model answers matters.** Given the same questions and retrieved sources, llama3.2:3b hallucinated in 51 of 174 claims; qwen3:8b hallucinated in 0 of 67 claims.
 - **Limits.** The real-world labels are one person's judgement against the cited sources; the LLM-judge signal has not been run.
 
@@ -141,31 +141,31 @@ number below is on the test companies. A claim counts as flagged unless the chec
 <!-- checker-eval:start -->
 | Detector (test split) | Precision | Recall | F1 | AUROC | AUPRC | Notes |
 |---|---|---|---|---|---|---|
-| numeric only | 0.994 | 0.714 | 0.831 | 0.856 | 0.878 |  |
+| numeric only | 0.994 | 0.721 | 0.836 | 0.860 | 0.881 |  |
 | NLI only (raw threshold baseline) | 0.848 | 0.216 | 0.344 | 0.527 | 0.636 |  |
-| numeric + NLI | 0.946 | 0.726 | 0.821 | 0.834 | 0.888 |  |
-| numeric + NLI + citation (default) | 0.956 | 0.901 | 0.928 | 0.938 | 0.957 |  |
+| numeric + NLI | 0.946 | 0.733 | 0.826 | 0.838 | 0.891 |  |
+| numeric + NLI + citation (default) | 0.956 | 0.909 | 0.932 | 0.942 | 0.960 |  |
 | + LLM judge | - | - | - | - | - | not run, needs --judge and an LLM provider |
-| default, DeBERTa NLI | 0.794 | 0.949 | 0.865 | 0.930 | 0.955 |  |
-| default, calibrated risk >= 0.5 | 0.997 | 0.891 | 0.941 | 0.945 | 0.963 | fitted on dev companies |
+| default, DeBERTa NLI | 0.795 | 0.951 | 0.866 | 0.931 | 0.956 |  |
+| default, calibrated risk >= 0.5 | 0.997 | 0.899 | 0.945 | 0.949 | 0.966 | fitted on dev companies |
 | number-string match | 1.000 | 0.304 | 0.467 | 0.652 | 0.705 | baseline |
 
 | Claim type | n | Flagged (default) | Flagged (numeric only) | Flagged (NLI only) |
 |---|---|---|---|---|
 | none (false flags) | 350 | 0.011 | 0.000 | 0.011 |
 | paraphrase (false flags) | 166 | 0.151 | 0.018 | 0.139 |
-| number_change | 117 | 0.949 | 0.940 | 0.017 |
+| number_change | 117 | 0.966 | 0.966 | 0.017 |
 | scale_swap | 105 | 1.000 | 0.933 | 0.133 |
-| period_swap | 114 | 0.772 | 0.754 | 0.009 |
-| entity_swap | 115 | 0.704 | 0.652 | 0.113 |
+| period_swap | 114 | 0.781 | 0.763 | 0.009 |
+| entity_swap | 115 | 0.713 | 0.661 | 0.113 |
 | direction_flip | 17 | 0.882 | 0.882 | 0.294 |
 | fabrication | 117 | 1.000 | 0.991 | 0.983 |
-| wrong_citation | 115 | 0.991 | 0.000 | 0.009 |
+| wrong_citation | 115 | 1.000 | 0.000 | 0.009 |
 
 Weak spots:
 
-- **period_swap**: 77% caught. Sentences that pair several years with several values ("in 2024 and 2023 ... $754 million and $989 million") are not untangled, and a year inside a date can't always be tied to its number.
-- **entity_swap**: 70% caught. A swapped line item whose label shares words with the original (or a metric name with no number tied to it) still looks related to the evidence.
+- **period_swap**: 78% caught. Sentences that pair several years with several values ("in 2024 and 2023 ... $754 million and $989 million") are not untangled, and a year inside a date can't always be tied to its number.
+- **entity_swap**: 71% caught. A swapped line item whose label shares words with the original (or a metric name with no number tied to it) still looks related to the evidence.
 - **paraphrase**: 15% falsely flagged. The offline lexical NLI misses synonyms its small map doesn't cover ("about" for "approximately", "totaled" for "was"). DeBERTa NLI follows such wording, but on this benchmark it flags more correct claims overall (see the Detector table).
 - **direction_flip**: 88% caught (only 17 examples). Direction is only checked next to a number or by word overlap.
 - **Real LLM answers**: 49% of the 190 claims hand-labelled supported were flagged. Real answers paraphrase, round and add framing sentences that the synthetic benchmark lacks.

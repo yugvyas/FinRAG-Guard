@@ -174,9 +174,29 @@ def test_rounding_precision(evidence: str, matches: bool) -> None:
 
 
 def test_relative_tolerance() -> None:
-    claim, evidence = one("$4,812 million"), one("$4,900 million")
+    claim, evidence = one("$4.81 billion"), one("$4,900 million")
     assert close(claim, evidence, rel_tol=0.02)
     assert not close(claim, evidence, rel_tol=0.01)
+
+
+TESLA_TABLE = ctx("Total revenues: 97,690 (2024); 96,773 (2023); 81,462 (2022)", scale=1e6)
+
+
+def test_an_exact_figure_gets_no_relative_tolerance() -> None:
+    # 97,690 is printed to the unit, so it means 97,689.5-97,690.5: it is not 2023's 96,773,
+    # even though the two are only 0.95% apart. It is the 2024 figure: a period swap.
+    report = verify("Total revenues were $97,690 million in 2023.", TESLA_TABLE)
+    assert report.checks[0].status == NumericStatus.MISMATCH
+    assert report.period_mismatch
+    assert not close(one("$97,690 million"), one("$96,773 million"), rel_tol=0.02)
+
+
+def test_a_rounded_figure_keeps_the_relative_tolerance() -> None:
+    # Three significant digits read as rounded: 2% still applies.
+    assert close(one("$4.81 billion"), one("$4,900 million"), rel_tol=0.02)
+    assert close(one("about 166,000 employees"), one("164,500 employees"), rel_tol=0.02)
+    report = verify("Total revenues were $96.8 billion in 2023.", TESLA_TABLE)
+    assert report.checks[0].status == NumericStatus.MATCH
 
 
 def test_unknown_scale_tries_common_scales() -> None:
@@ -236,12 +256,13 @@ def test_near_another_years_figure_is_a_number_mismatch_not_a_period_swap() -> N
 
 
 def test_near_another_years_figure_with_no_own_figure_says_close() -> None:
-    # 2025 has no figure in the table, so the nearest explanation is still the period.
-    report = verify("Total revenues: 95,231 (2025).", REVENUE_TABLE)
+    # 2025 has no figure in the table, so for a rounded claim the nearest explanation is the
+    # period. An exact figure ("95,231") is not close to 95,341 at all, so it is absent.
+    report = verify("Total revenues were $95.2 billion in 2025.", REVENUE_TABLE)
     assert report.period_mismatch
-    assert report.reasons[0].startswith(
-        "period: 95,231 is close to the 2024 figure (95,341), not 2025's"
-    )
+    assert "is close to the 2024 figure (95,341), not 2025's" in report.reasons[0]
+    exact = verify("Total revenues: 95,231 (2025).", REVENUE_TABLE)
+    assert exact.checks[0].status == NumericStatus.ABSENT and not exact.period_mismatch
 
 
 def test_period_swap_in_a_table_copies_the_other_years_figure() -> None:
